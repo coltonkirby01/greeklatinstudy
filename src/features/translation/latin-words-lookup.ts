@@ -3,6 +3,7 @@ import type { DictionaryMatch, WhitakerMetadata } from "./dictionary-sources";
 type ProxyPayload = {
   matches?: unknown;
   error?: unknown;
+  complete?: boolean;
 };
 
 const CACHE_PREFIX = "translation-helper-latin-words-v6:";
@@ -183,7 +184,7 @@ export async function lookupLatinWords(surface: string): Promise<DictionaryMatch
     if (typeof proxy.error === "string") throw new Error(proxy.error);
     if (!Array.isArray(proxy.matches) || !proxy.matches.every(isDictionaryMatch)) throw new Error("Whitaker's Words returned an invalid analysis.");
     const matches = normalizeMatches(proxy);
-    if (matches.length) {
+    if (matches.length && proxy.complete !== false) {
       remember(word, matches);
       writePersistentCache(word, matches);
     }

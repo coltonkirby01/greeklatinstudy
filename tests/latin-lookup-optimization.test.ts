@@ -22,6 +22,14 @@ describe("Latin lookup request optimization",()=>{
     expect(await clicked).toEqual([match]);
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
+  it("does not persist explicitly incomplete relative-pronoun lookups", async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({matches:[match], complete:false})));
+    vi.stubGlobal("fetch", fetcher);
+    expect(await lookupLatinWords("quod")).toEqual([match]);
+    expect(peekLatinWords("quod")).toBeNull();
+    await lookupLatinWords("quod");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
   it("does not retain empty or failed responses",async()=>{
     const fetcher=vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({matches:[]}))).mockResolvedValueOnce(new Response(JSON.stringify({error:"temporary"}),{status:502})).mockResolvedValueOnce(new Response(JSON.stringify({matches:[match]})));
     vi.stubGlobal("fetch",fetcher);

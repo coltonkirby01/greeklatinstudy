@@ -114,3 +114,5 @@ Successful direct queries still make one upstream request. Only after a short-wo
 
 ### Relative-pronoun completeness (v6)
 A valid conjunction-only direct response is not necessarily complete for a surface that may belong to qui, quae, quod. If relative evidence is absent, run both existing same-site bounded recovery queries and merge only exact-surface analyses, preserving all returned lexical alternatives and distinct forms. For these forms, do not cancel the second recovery merely because the first returns another valid interpretation. Pronoun type REL is displayed only when supplied in raw analysis; unique X headers can precede their analyses. Version 6 invalidates incomplete older results. If the upstream source supplies no relative evidence, retain the supported direct results without inventing an entry. Tests use synthetic Whitaker-format fixtures, not live transcripts.
+
+For quod, both nominative and accusative neuter singular relative analyses must be present to count as complete. Incomplete relative-surface responses are shown if supported by the source, but not cached by the Edge Function, CDN, or browser.

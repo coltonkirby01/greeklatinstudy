@@ -460,6 +460,15 @@ function hasRelativePronoun(matches: LookupMatch[]) {
   ));
 }
 
+function lookupComplete(word: string, matches: LookupMatch[]) {
+  if (!relativePronounSurfaces.has(word)) return true;
+  if (!hasRelativePronoun(matches)) return false;
+  if (word !== "quod") return true;
+  const pronounForms = matches.filter(m => m.whitaker?.partOfSpeech === "pronoun" && hasRelativePronoun([m])).flatMap(m => m.morphology ?? []);
+  return pronounForms.some(form => form.includes("nominative · singular · neuter")) &&
+    pronounForms.some(form => form.includes("accusative · singular · neuter"));
+}
+
 function combineLookupMatches(...lists: LookupMatch[][]) {
   const merged = new Map<string, LookupMatch>();
   for (const match of lists.flat()) {
@@ -482,7 +491,7 @@ export async function fetchLatinWords(word: string): Promise<LookupMatch[]> {
   const deadline = Date.now() + 11500;
   const direct = await fetchLatinWordsPage(word);
   const directMatches = toMatches(direct.output);
-  const missingRelative = relativePronounSurfaces.has(word) && !hasRelativePronoun(directMatches);
+  const missingRelative = !lookupComplete(word, directMatches);
   if (directMatches.length && !missingRelative) return directMatches;
   if (missingRelative && !direct.explicitNotFound) {
     const remaining = deadline - Date.now();
@@ -557,7 +566,7 @@ Deno.serve(async (req: Request) => {
   let request = pendingLookups.get(word);
   if (!request) {
     request = fetchLatinWords(word).then(matches => {
-      if (matches.length) {
+      if (matches.length && lookupComplete(word, matches)) {
         memoryCache.set(word, { expiresAt: Date.now() + CACHE_MS, matches });
         while (memoryCache.size > MAX_CACHE_ENTRIES) {
           const oldest = memoryCache.keys().next().value;
@@ -571,7 +580,8 @@ Deno.serve(async (req: Request) => {
   }
   try {
     const matches = await request;
-    return json({ word: surface, normalized: word, matches, source: LATIN_WORDS_BASE }, 200, matches.length ? 86400 : 0);
+    const complete = lookupComplete(word, matches);
+    return json({ word: surface, normalized: word, matches, complete, source: LATIN_WORDS_BASE }, 200, matches.length && complete ? 86400 : 0);
   } catch (error) {
     console.error("latin-words.com lookup failed", error);
     return json({ error: error instanceof Error ? error.message : "Whitaker's Words Online is temporarily unavailable." }, 502, 0);
