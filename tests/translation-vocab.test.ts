@@ -148,6 +148,9 @@ describe("Translation Helper vocabulary", () => {
   });
 
   it("renders Latin verb tense, person-number, voice, and mood in that order", () => {
+    expect(latinGrammaticalPreview(["verb · present · active · indicative · 3rd person · plural"], "verb")).toBe("Pres 3P Act Ind");
+    expect(latinGrammaticalPreview(["verb · imperfect · passive · subjunctive · 1st person · singular"], "verb")).toBe("Impf 1S Pass Sub");
+    expect(latinGrammaticalPreview(["participle · perfect · passive · accusative · singular · feminine"], "participle")).toBe("Perf Pass Acc S F");
     expect(latinGrammaticalPreview(["verb · present · active · indicative · third person · plural"], "verb")).toBe("Pres 3P Act Ind");
     expect(latinGrammaticalPreview(["verb · imperfect · passive · subjunctive · first person · singular"], "verb")).toBe("Impf 1S Pass Sub");
     expect(latinGrammaticalPreview(["verb · perfect · active · indicative · second person · singular"], "verb")).toBe("Perf 2S Act Ind");

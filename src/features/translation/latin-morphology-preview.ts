@@ -13,6 +13,7 @@ const tenses: Record<string, string> = {
 };
 const persons: Record<string, string> = {
   "first person": "1", "second person": "2", "third person": "3",
+  "1st person": "1", "2nd person": "2", "3rd person": "3",
 };
 const voices: Record<string, string> = { active: "Act", passive: "Pass" };
 const moods: Record<string, string> = {
@@ -31,6 +32,12 @@ function formattedLatinForm(form: string, expectedPartOfSpeech?: string): string
     const number = fields.includes("singular") ? "S" : fields.includes("plural") ? "P" : null;
     const gender = fields.find((field) => genders[field]);
     const pieces = [grammaticalCase ? nounCases[grammaticalCase] : null, number, gender ? genders[gender] : null].filter(Boolean);
+    if (partOfSpeech === "participle") {
+      const tense = fields.find(field => tenses[field]);
+      const voice = fields.find(field => voices[field]);
+      if (voice) pieces.unshift(voices[voice]);
+      if (tense) pieces.unshift(tenses[tense]);
+    }
     return pieces.length ? pieces.join(" ") : null;
   }
   if (partOfSpeech === "verb") {

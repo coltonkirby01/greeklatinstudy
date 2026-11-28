@@ -5,9 +5,22 @@ type ProxyPayload = {
   error?: unknown;
 };
 
-const CACHE_PREFIX = "translation-helper-latin-words-v4:";
+const CACHE_PREFIX = "translation-helper-latin-words-v5:";
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const memoryCache = new Map<string, DictionaryMatch[]>();
+const MEMORY_LIMIT = 512;
+const STORAGE_LIMIT = 384;
+const memoryCache = new Map<string, { expiresAt: number; matches: DictionaryMatch[] }>();
+const pending = new Map<string, Promise<DictionaryMatch[]>>();
+
+function remember(word: string, matches: DictionaryMatch[], expiresAt = Date.now() + CACHE_TTL_MS) {
+  memoryCache.delete(word);
+  memoryCache.set(word, { expiresAt, matches });
+  while (memoryCache.size > MEMORY_LIMIT) {
+    const oldest = memoryCache.keys().next().value;
+    if (oldest === undefined) break;
+    memoryCache.delete(oldest);
+  }
+}
 
 export function normalizeLatinSurface(value: string) {
   return value
@@ -78,7 +91,7 @@ function readPersistentCache(word: string) {
       localStorage.removeItem(`${CACHE_PREFIX}${word}`);
       return null;
     }
-    return matches;
+    return { matches, expiresAt: parsed.expiresAt };
   } catch {
     return null;
   }
@@ -87,6 +100,21 @@ function readPersistentCache(word: string) {
 function writePersistentCache(word: string, matches: DictionaryMatch[]) {
   if (typeof localStorage === "undefined" || !matches.length) return;
   try {
+    // Bound storage to recent successful word lookups, not entire passages.
+    const keys: { key: string; expiresAt: number }[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(CACHE_PREFIX)) continue;
+      try {
+        const item = JSON.parse(localStorage.getItem(key) ?? "null");
+        keys.push({ key, expiresAt: typeof item?.expiresAt === "number" ? item.expiresAt : 0 });
+      } catch { keys.push({ key, expiresAt: 0 }); }
+    }
+    keys.sort((a,b) => a.expiresAt - b.expiresAt);
+    const expired = keys.filter(item => item.expiresAt <= Date.now());
+    for (const item of expired) localStorage.removeItem(item.key);
+    const live = keys.filter(item => item.expiresAt > Date.now() && item.key !== CACHE_PREFIX + word);
+    for (const item of live.slice(0, Math.max(0, live.length - STORAGE_LIMIT + 1))) localStorage.removeItem(item.key);
     localStorage.setItem(`${CACHE_PREFIX}${word}`, JSON.stringify({
       expiresAt: Date.now() + CACHE_TTL_MS,
       matches,
@@ -98,7 +126,7 @@ function writePersistentCache(word: string, matches: DictionaryMatch[]) {
 
 async function fetchJson(url: string, apiKey: string) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 9000);
+  const timeout = setTimeout(() => controller.abort(), 14000);
   try {
     const response = await fetch(url, {
       headers: {
@@ -120,31 +148,46 @@ async function fetchJson(url: string, apiKey: string) {
   }
 }
 
+/** Synchronous warm-cache lookup: avoid a loading flash on repeated words. */
+export function peekLatinWords(surface: string): DictionaryMatch[] | null {
+  const word = normalizeLatinSurface(surface);
+  const memory = memoryCache.get(word);
+  if (memory && memory.expiresAt > Date.now()) {
+    remember(word, memory.matches, memory.expiresAt);
+    return memory.matches;
+  }
+  memoryCache.delete(word);
+  const persisted = readPersistentCache(word);
+  if (!persisted) return null;
+  remember(word, persisted.matches, persisted.expiresAt);
+  return persisted.matches;
+}
+
 export async function lookupLatinWords(surface: string): Promise<DictionaryMatch[]> {
   const word = normalizeLatinSurface(surface);
   if (!word) return [];
-
-  const memory = memoryCache.get(word);
-  if (memory) return memory;
-  const persisted = readPersistentCache(word);
-  if (persisted) {
-    memoryCache.set(word, persisted);
-    return persisted;
-  }
-
-  const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, "");
-  const supabaseApiKey = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined)
-    ?? (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined);
-  if (!supabaseUrl || !supabaseApiKey) throw new Error("The Whitaker's Words lookup service is not configured.");
-  const payload = await fetchJson(`${supabaseUrl}/functions/v1/latin-lookup?word=${encodeURIComponent(word)}&v=4`, supabaseApiKey);
-  if (!payload || typeof payload !== "object") return [];
-  const proxy = payload as ProxyPayload;
-  if (typeof proxy.error === "string") throw new Error(proxy.error);
-
-  const matches = normalizeMatches(proxy);
-  if (matches.length) {
-    memoryCache.set(word, matches);
-    writePersistentCache(word, matches);
-  }
-  return matches;
+  const cached = peekLatinWords(word);
+  if (cached) return cached;
+  const existing = pending.get(word);
+  if (existing) return existing;
+  const request = (async () => {
+    const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, "");
+    const supabaseApiKey = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined)
+      ?? (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined);
+    if (!supabaseUrl || !supabaseApiKey) throw new Error("The Whitaker's Words lookup service is not configured.");
+    const payload = await fetchJson(`${supabaseUrl}/functions/v1/latin-lookup?word=${encodeURIComponent(word)}&v=5`, supabaseApiKey);
+    if (!payload || typeof payload !== "object") throw new Error("Whitaker's Words returned an invalid response.");
+    const proxy = payload as ProxyPayload;
+    if (typeof proxy.error === "string") throw new Error(proxy.error);
+    if (!Array.isArray(proxy.matches) || !proxy.matches.every(isDictionaryMatch)) throw new Error("Whitaker's Words returned an invalid analysis.");
+    const matches = normalizeMatches(proxy);
+    if (matches.length) {
+      remember(word, matches);
+      writePersistentCache(word, matches);
+    }
+    return matches;
+  })();
+  pending.set(word, request);
+  try { return await request; }
+  finally { if (pending.get(word) === request) pending.delete(word); }
 }

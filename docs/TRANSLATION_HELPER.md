@@ -105,3 +105,6 @@ Authenticated users have a private `translation_texts` collection in Supabase. R
 - Ambiguous Latin forms remain visible as multiple possible analyses, while morphology-only duplicates collapse to one vocabulary-saving choice.
 - Successful Latin lookups are cached locally for seven days.
 - Greek does not fall back outside Groton/Kubo.
+
+### Latin lookup optimization (v5)
+Repeated normalized words use a bounded seven-day browser cache (512 memory entries, 384 persistent entries) and share any in-flight request. The Edge Function bounds its successful cache to 1,024 entries and coalesces concurrent identical queries. Empty results, malformed responses, and failures are not cached. Recovery uses an overall time budget and a shorter per-retry deadline. Clicking the same word retains its results; an unavailable lookup offers an explicit retry. Results are keyed to the selected normalized word to prevent stale vocabulary saves. Numeric person labels and participle tense/voice are included in compact morphology previews. Infinitives never inherit a conjugation/variant number as person. No additional dictionary source or speculative passage prefetch is introduced.

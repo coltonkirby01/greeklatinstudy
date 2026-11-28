@@ -86,6 +86,13 @@ love, like; be fond of;`));
     expect(urls).toHaveLength(1);
   });
 
+  it("does not mistake conjugation or variant numbers for an infinitive's person", () => {
+    const matches = parser.toMatches(`am.are               V      1 1 PRES ACTIVE INF 0 X
+amo, amare, amavi, amatus  V (1st)  [XXXAX]
+love, like;`);
+    expect(matches[0].morphology).toEqual(["verb · present · active · infinitive"]);
+  });
+
   it("returns a genuine no-match only for an explicit source 404", async () => {
     vi.stubGlobal("fetch", async () => reply("", 404));
     expect(await parser.fetchLatinWords("zzyxqw")).toEqual([]);

@@ -7,6 +7,8 @@ const corsHeaders = {
 const LATIN_WORDS_BASE = "https://latin-words.com";
 const memoryCache = new Map<string, { expiresAt: number; matches: LookupMatch[] }>();
 const CACHE_MS = 24 * 60 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 1024;
+const pendingLookups = new Map<string, Promise<LookupMatch[]>>();
 
 const partsOfSpeech = new Set([
   "N", "V", "VPAR", "ADJ", "ADV", "PREP", "CONJ", "INTERJ", "PRON", "PACK", "NUM", "SUPINE",
@@ -336,7 +338,9 @@ function humanizeAnalysis(line: string) {
   const labels = tokens.map((token) => labelMap[token] ?? null).filter((value): value is string => Boolean(value));
 
   if (parsed.pos === "V") {
-    const person = parsed.rest.filter((token) => /^[123]$/.test(token)).at(-1);
+    // The first two numeric fields identify conjugation and variant, not person.
+    const moodIndex = parsed.rest.findIndex(token => ["IND", "SUB", "IMP", "INF"].includes(token));
+    const person = moodIndex >= 0 && parsed.rest[moodIndex] !== "INF" && /^[123]$/.test(parsed.rest[moodIndex + 1] ?? "") ? parsed.rest[moodIndex + 1] : undefined;
     const number = tokens.find((token) => token === "S" || token === "P");
     const tense = tokens.find((token) => ["PRES", "IMPF", "FUT", "PERF", "PLUP", "FUTP"].includes(token));
     const voice = tokens.find((token) => token === "ACTIVE" || token === "PASSIVE");
@@ -414,9 +418,9 @@ export function toMatches(text: string, requestedSurface?: string): LookupMatch[
   return output;
 }
 
-async function fetchLatinWordsPage(query: string) {
+async function fetchLatinWordsPage(query: string, timeoutMs = 6500) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const url = `${LATIN_WORDS_BASE}/word/latin/${encodeURIComponent(query)}`;
     const response = await fetch(url, {
@@ -436,6 +440,7 @@ async function fetchLatinWordsPage(query: string) {
 }
 
 export async function fetchLatinWords(word: string): Promise<LookupMatch[]> {
+  const deadline = Date.now() + 11500;
   const direct = await fetchLatinWordsPage(word);
   const directMatches = toMatches(direct.output);
   if (directMatches.length) return directMatches;
@@ -446,7 +451,9 @@ export async function fetchLatinWords(word: string): Promise<LookupMatch[]> {
   if (word.length <= 5 && !direct.explicitNotFound) {
     for (const combined of [`quam${word}`, `${word}sanguine`]) {
       try {
-        const retry = await fetchLatinWordsPage(combined);
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) break;
+        const retry = await fetchLatinWordsPage(combined, Math.min(2800, remaining));
         const matches = toMatches(retry.output, word);
         if (matches.length) return matches;
       } catch (error) {
@@ -468,19 +475,38 @@ Deno.serve(async (req: Request) => {
 
   const surface = await requestedWord(req);
   const word = normalizeLatin(surface);
-  if (!word) return json({ word: surface, matches: [] });
+  if (!word) return json({ word: surface, matches: [] }, 200, 0);
+  if (word.length > 80) return json({ error: "Please select a single Latin word." }, 400, 0);
 
   const cached = memoryCache.get(word);
   if (cached && cached.expiresAt > Date.now()) {
+    memoryCache.delete(word);
+    memoryCache.set(word, cached);
     return json({ word: surface, normalized: word, matches: cached.matches, cached: true, source: LATIN_WORDS_BASE });
   }
-
+  memoryCache.delete(word);
+  let request = pendingLookups.get(word);
+  if (!request) {
+    request = fetchLatinWords(word).then(matches => {
+      if (matches.length) {
+        memoryCache.set(word, { expiresAt: Date.now() + CACHE_MS, matches });
+        while (memoryCache.size > MAX_CACHE_ENTRIES) {
+          const oldest = memoryCache.keys().next().value;
+          if (oldest === undefined) break;
+          memoryCache.delete(oldest);
+        }
+      }
+      return matches;
+    });
+    pendingLookups.set(word, request);
+  }
   try {
-    const matches = await fetchLatinWords(word);
-    if (matches.length) memoryCache.set(word, { expiresAt: Date.now() + CACHE_MS, matches });
-    return json({ word: surface, normalized: word, matches, source: LATIN_WORDS_BASE });
+    const matches = await request;
+    return json({ word: surface, normalized: word, matches, source: LATIN_WORDS_BASE }, 200, matches.length ? 86400 : 0);
   } catch (error) {
     console.error("latin-words.com lookup failed", error);
-    return json({ error: error instanceof Error ? error.message : "Whitaker's Words Online is temporarily unavailable." }, 502, 30);
+    return json({ error: error instanceof Error ? error.message : "Whitaker's Words Online is temporarily unavailable." }, 502, 0);
+  } finally {
+    if (pendingLookups.get(word) === request) pendingLookups.delete(word);
   }
 });
