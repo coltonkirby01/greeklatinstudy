@@ -418,9 +418,12 @@ export function toMatches(text: string, requestedSurface?: string): LookupMatch[
   return output;
 }
 
-async function fetchLatinWordsPage(query: string, timeoutMs = 6500) {
+async function fetchLatinWordsPage(query: string, timeoutMs = 6500, cancelSignal?: AbortSignal) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  const abort = () => controller.abort();
+  if (cancelSignal?.aborted) abort();
+  else cancelSignal?.addEventListener("abort", abort, { once: true });
   try {
     const url = `${LATIN_WORDS_BASE}/word/latin/${encodeURIComponent(query)}`;
     const response = await fetch(url, {
@@ -436,6 +439,7 @@ async function fetchLatinWordsPage(query: string, timeoutMs = 6500) {
     return { output: extractWordsOutput(pageText), explicitNotFound: false, pageText };
   } finally {
     clearTimeout(timeout);
+    cancelSignal?.removeEventListener("abort", abort);
   }
 }
 
@@ -449,16 +453,27 @@ export async function fetchLatinWords(word: string): Promise<LookupMatch[]> {
   // can cause its input splitter to analyze the original short word.
   // Strict surface matching prevents displaying the companion's gloss.
   if (word.length <= 5 && !direct.explicitNotFound) {
-    for (const combined of [`quam${word}`, `${word}sanguine`]) {
+    const remaining = deadline - Date.now();
+    if (remaining > 0) {
+      // Only after a failed direct result: race the two narrowly scoped
+      // same-source recovery queries. Abort the slower request once a valid
+      // exact-surface result has arrived. Empty/error results never win.
+      const cancel = new AbortController();
       try {
-        const remaining = deadline - Date.now();
-        if (remaining <= 0) break;
-        const retry = await fetchLatinWordsPage(combined, Math.min(2800, remaining));
-        const matches = toMatches(retry.output, word);
-        if (matches.length) return matches;
-      } catch (error) {
-        // Do not mask the original result when the optional recovery attempt fails.
-        console.warn("Whitaker combined-word recovery failed", error);
+        const recover = async (combined: string) => {
+          const retry = await fetchLatinWordsPage(combined, Math.min(2800, remaining), cancel.signal);
+          const matches = toMatches(retry.output, word);
+          if (!matches.length) throw new Error("No matching surface in recovery");
+          return matches;
+        };
+        return await Promise.any([
+          recover(`quam${word}`),
+          recover(`${word}sanguine`),
+        ]);
+      } catch {
+        // No recovery produced a validated analysis; retain original status.
+      } finally {
+        cancel.abort();
       }
     }
   }

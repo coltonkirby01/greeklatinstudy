@@ -45,10 +45,10 @@ describe("Whitaker lookup pronoun and empty-result recovery", () => {
 qu  PACK   [XXXAX]
 which, how;
 ${quidOutput}`));
-      throw Error("Unexpected third fetch");
+      return reply(page(""));
     });
     const matches = await parser.fetchLatinWords("quid");
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(3);
     expect(calls[0]).toContain("/word/latin/quid");
     expect(calls[1]).toContain("/word/latin/quamquid");
     expect(matches).toHaveLength(1);
@@ -59,6 +59,20 @@ ${quidOutput}`));
     expect(matches[0].whitaker?.rawAnalyses?.every((analysis) => analysis.startsWith("qu.id"))).toBe(true);
   });
 
+  it("returns a valid short-word recovery without waiting for the slower companion and cancels it", async () => {
+    let slowSignal: AbortSignal | undefined;
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
+      if (String(url).endsWith("/quid")) return Promise.resolve(reply(page("")));
+      if (String(url).endsWith("/quamquid")) {
+        slowSignal = init?.signal ?? undefined;
+        return new Promise((_, reject) => slowSignal?.addEventListener("abort", () => reject(new Error("aborted")), {once:true}));
+      }
+      return Promise.resolve(reply(page(quidOutput)));
+    });
+    const matches = await parser.fetchLatinWords("quid");
+    expect(matches[0].definition).toContain("what?");
+    expect(slowSignal?.aborted).toBe(true);
+  });
   it("retries se without manufacturing a definition when no Whitaker output is supplied", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", async (url: string) => {

@@ -100,21 +100,23 @@ function readPersistentCache(word: string) {
 function writePersistentCache(word: string, matches: DictionaryMatch[]) {
   if (typeof localStorage === "undefined" || !matches.length) return;
   try {
-    // Bound storage to recent successful word lookups, not entire passages.
-    const keys: { key: string; expiresAt: number }[] = [];
+    // Enumerate lightweight keys only. Parse stored entries only when we need
+    // to evict, in batches so a full cache does not require a sort on every lookup.
+    const cacheKeys: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (!key?.startsWith(CACHE_PREFIX)) continue;
-      try {
-        const item = JSON.parse(localStorage.getItem(key) ?? "null");
-        keys.push({ key, expiresAt: typeof item?.expiresAt === "number" ? item.expiresAt : 0 });
-      } catch { keys.push({ key, expiresAt: 0 }); }
+      if (key?.startsWith(CACHE_PREFIX) && key !== CACHE_PREFIX + word) cacheKeys.push(key);
     }
-    keys.sort((a,b) => a.expiresAt - b.expiresAt);
-    const expired = keys.filter(item => item.expiresAt <= Date.now());
-    for (const item of expired) localStorage.removeItem(item.key);
-    const live = keys.filter(item => item.expiresAt > Date.now() && item.key !== CACHE_PREFIX + word);
-    for (const item of live.slice(0, Math.max(0, live.length - STORAGE_LIMIT + 1))) localStorage.removeItem(item.key);
+    if (cacheKeys.length >= STORAGE_LIMIT) {
+      const ordered = cacheKeys.map(key => {
+        try {
+          const item = JSON.parse(localStorage.getItem(key) ?? "null");
+          return { key, expiresAt: typeof item?.expiresAt === "number" ? item.expiresAt : 0 };
+        } catch { return { key, expiresAt: 0 }; }
+      }).sort((a,b) => a.expiresAt - b.expiresAt);
+      const count = Math.max(32, ordered.length - STORAGE_LIMIT + 1);
+      for (const item of ordered.slice(0, count)) localStorage.removeItem(item.key);
+    }
     localStorage.setItem(`${CACHE_PREFIX}${word}`, JSON.stringify({
       expiresAt: Date.now() + CACHE_TTL_MS,
       matches,
@@ -190,4 +192,17 @@ export async function lookupLatinWords(surface: string): Promise<DictionaryMatch
   pending.set(word, request);
   try { return await request; }
   finally { if (pending.get(word) === request) pending.delete(word); }
+}
+
+/** Start a lookup early, but never queue a passage or fan out speculative requests.
+ * A foreground click shares this exact in-flight promise. */
+let previewInFlight = false;
+let lastPreviewAt = 0;
+export function preloadLatinWord(surface: string) {
+  const word = normalizeLatinSurface(surface);
+  if (!word || peekLatinWords(word) || pending.has(word) || previewInFlight || Date.now() - lastPreviewAt < 1800) return false;
+  previewInFlight = true;
+  lastPreviewAt = Date.now();
+  void lookupLatinWords(word).catch(() => {}).finally(() => { previewInFlight = false; });
+  return true;
 }
