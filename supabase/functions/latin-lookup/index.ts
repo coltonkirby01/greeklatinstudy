@@ -280,7 +280,11 @@ function parseGroups(text: string) {
   let current: ParsedGroup | null = null;
 
   const finish = () => {
-    if (current && (current.headword || current.definitions.length)) groups.push(current);
+    if (current && (current.headword || current.definitions.length)) {
+      // Unique headers can precede all their inflection lines.
+      if (current.pos === "X") current.pos = current.analyses.map(analysisParts).find(item => item && item.pos !== "X")?.pos ?? "X";
+      groups.push(current);
+    }
     current = null;
   };
 
@@ -360,7 +364,8 @@ function humanizeAnalysis(line: string) {
       .filter((token) => ["NOM", "GEN", "DAT", "ACC", "ABL", "VOC", "LOC", "S", "P", "M", "F", "N", "C", "X", "PRES", "IMPF", "FUT", "PERF", "PLUP", "ACTIVE", "PASSIVE", "POS", "COMP", "SUPER"].includes(token))
       .map((token) => labelMap[token])
       .filter(Boolean);
-    return [posMap[parsed.pos], ...grammatical].join(" · ");
+    const pronounKind = ["PRON", "PACK"].includes(parsed.pos) && tokens.includes("REL") ? "relative" : null;
+    return [posMap[parsed.pos], ...grammatical, pronounKind].filter(Boolean).join(" · ");
   }
 
   return [posMap[parsed.pos] ?? parsed.pos.toLowerCase(), ...labels].filter(Boolean).join(" · ");
@@ -443,11 +448,60 @@ async function fetchLatinWordsPage(query: string, timeoutMs = 6500, cancelSignal
   }
 }
 
+// Inflected surfaces of the relative pronoun; these are triggers to seek
+// missing source evidence, not a dictionary or synthesized morphological data.
+const relativePronounSurfaces = new Set(["qui","quae","que","quod","cuius","cujus","cui","quem","quam","quo","qua","quorum","quarum","quibus","quos","quas","quis"]);
+function hasRelativePronoun(matches: LookupMatch[]) {
+  return matches.some(match => match.whitaker?.partOfSpeech === "pronoun" && (
+    /\bREL(?:ATIVE)?\b/i.test(match.whitaker?.dictionaryDetails ?? "") ||
+    match.whitaker?.rawAnalyses?.some(line => /\bREL\b/.test(line)) ||
+    /\bqui\s*,\s*quae\s*,\s*quod\b/i.test(match.headword) ||
+    /\bwho\b.{0,45}\bwhich\b|\bwhich\b.{0,45}\bwho\b/i.test(match.definition)
+  ));
+}
+
+function combineLookupMatches(...lists: LookupMatch[][]) {
+  const merged = new Map<string, LookupMatch>();
+  for (const match of lists.flat()) {
+    const key = [match.headword, match.definition, match.whitaker?.partOfSpeech, match.whitaker?.code, match.whitaker?.dictionaryDetails].join("\\u0000");
+    const old = merged.get(key);
+    if (!old) { merged.set(key, match); continue; }
+    merged.set(key, {
+      ...old,
+      morphology: [...new Set([...(old.morphology ?? []), ...(match.morphology ?? [])])],
+      whitaker: old.whitaker ? {
+        ...old.whitaker,
+        rawAnalyses: [...new Set([...(old.whitaker.rawAnalyses ?? []), ...(match.whitaker?.rawAnalyses ?? [])])],
+      } : match.whitaker,
+    });
+  }
+  return [...merged.values()];
+}
+
 export async function fetchLatinWords(word: string): Promise<LookupMatch[]> {
   const deadline = Date.now() + 11500;
   const direct = await fetchLatinWordsPage(word);
   const directMatches = toMatches(direct.output);
-  if (directMatches.length) return directMatches;
+  const missingRelative = relativePronounSurfaces.has(word) && !hasRelativePronoun(directMatches);
+  if (directMatches.length && !missingRelative) return directMatches;
+  if (missingRelative && !direct.explicitNotFound) {
+    const remaining = deadline - Date.now();
+    if (remaining > 0) {
+      // A conjunction-only direct result is not sufficient for quod/quam.
+      // Collect both bounded recovery responses rather than letting the
+      // first (possibly conjunction-only) result cancel the other.
+      const recover = async (combined: string) => {
+        const page = await fetchLatinWordsPage(combined, Math.min(2800, remaining));
+        return toMatches(page.output, word);
+      };
+      const results = await Promise.allSettled([recover(`quam${word}`), recover(`${word}sanguine`)]);
+      const merged = combineLookupMatches(directMatches, ...results.flatMap(result => result.status === "fulfilled" ? [result.value] : []));
+      if (merged.length) return merged;
+    }
+    if (directMatches.length) return directMatches;
+    if (/(?:no words found|no matches found|unknown latin word)/i.test(direct.pageText)) return [];
+    throw new Error("Whitaker's Words returned no usable analysis for this form. Its online results may be incomplete.");
+  }
   // The source sometimes returns an empty result for short valid words.
   // Re-query the SAME Whitaker site with an adjacent common word, which
   // can cause its input splitter to analyze the original short word.

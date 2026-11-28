@@ -59,6 +59,53 @@ ${quidOutput}`));
     expect(matches[0].whitaker?.rawAnalyses?.every((analysis) => analysis.startsWith("qu.id"))).toBe(true);
   });
 
+  it("supplements a conjunction-only quod result with all exact-surface relative forms", async () => {
+    // Synthetic fixtures in the source's documented output format, not a live transcript.
+    const conj = `quod                 CONJ
+quod  CONJ   [XXXAX]
+because; that;`;
+    const nom = `qu.od                PRON   1 0 NOM S N REL
+qui, quae, quod  PRON REL [XXXAX]
+who, which, that;`;
+    const acc = `qu.od                PRON   1 0 ACC S N REL
+qui, quae, quod  PRON REL [XXXAX]
+who, which, that;`;
+    const companion = `sanguin.e            N      3 1 ABL S M
+sanguis, sanguinis  N (3rd) M [XXXAX]
+blood;`;
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      calls.push(String(url));
+      if (String(url).endsWith("/quod")) return reply(page(conj));
+      if (String(url).endsWith("/quamquod")) return reply(page(nom));
+      return reply(page(acc + "\n" + companion));
+    });
+    const matches = await parser.fetchLatinWords("quod");
+    expect(calls).toHaveLength(3);
+    expect(matches.some(m=>m.whitaker?.partOfSpeech === "conjunction")).toBe(true);
+    const relative = matches.find(m=>m.whitaker?.partOfSpeech === "pronoun");
+    expect(relative?.morphology).toContain("pronoun · nominative · singular · neuter · relative");
+    expect(relative?.morphology).toContain("pronoun · accusative · singular · neuter · relative");
+    expect(matches.some(m=>m.definition.includes("blood"))).toBe(false);
+  });
+  it("does not repeat a complete relative pronoun lookup", async () => {
+    const fetcher = vi.fn(async () => reply(page(`qu.od                PRON   1 0 NOM S N
+qu.od                PRON   1 0 ACC S N
+qui, quae, quod  PRON REL [XXXAX]
+who, which, that;`)));
+    vi.stubGlobal("fetch", fetcher);
+    const matches = await parser.fetchLatinWords("quod");
+    expect(matches[0].morphology).toHaveLength(2);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+  it("recognizes a unique pronoun header before its analyses", () => {
+    const matches = parser.toMatches(`quod  X [XXXAX]
+qu.od                PRON   1 0 NOM S N
+qu.od                PRON   1 0 ACC S N
+who, which, that;`);
+    expect(matches[0].whitaker?.partOfSpeech).toBe("pronoun");
+    expect(matches[0].morphology).toHaveLength(2);
+  });
   it("returns a valid short-word recovery without waiting for the slower companion and cancels it", async () => {
     let slowSignal: AbortSignal | undefined;
     vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
