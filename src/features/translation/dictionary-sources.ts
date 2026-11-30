@@ -25,6 +25,7 @@ export type DictionaryMatch = {
   externalUrl?: string;
   morphology?: string[];
   whitaker?: WhitakerMetadata;
+  greek?: { partOfSpeech?: string; gender?: string; conjugation?: string };
 };
 
 const ignoredHeadwordTokens = new Set([
@@ -86,11 +87,24 @@ function partOfSpeech(card: StudyCard) {
 }
 
 function vocabularyMatch(card: StudyCard, fallbackSource: string): DictionaryMatch {
+  const pos = partOfSpeech(card);
+  const segments = card.front.split(",").map(segment => segment.trim().normalize("NFC"));
+  const articleGenders = segments.slice(1).flatMap(segment => segment === "ὁ" ? ["masculine"] : segment === "ἡ" ? ["feminine"] : segment === "τό" ? ["neuter"] : []);
+  const lemma = normalizeDictionaryKey(headwordForms(card.front)[0] ?? "");
+  // Greek uses thematic/athematic (ω/μι) conjugations, not numbered Latin classes.
+  // Only classify vocabulary explicitly labelled a verb.
+  const conjugation = pos.includes("verb") && !pos.includes("adverb")
+    ? lemma === "ειμι" ? "μι-verb (irregular)"
+      : lemma.endsWith("μι") ? "μι-verb (athematic)"
+      : /[αεο]ω$/u.test(lemma) ? `${lemma.at(-2)}-contract ω-verb`
+      : lemma.endsWith("ω") || lemma.endsWith("ομαι") ? "ω-verb (thematic)" : undefined
+    : undefined;
   return {
     headword: card.front,
     definition: card.back,
     source: sourceName(card, fallbackSource),
     sourceRef: sourceRef(card),
+    greek: { ...(pos ? {partOfSpeech: pos} : {}), ...(pos.includes("noun") && articleGenders.length ? {gender: [...new Set(articleGenders)].join("/")} : {}), ...(conjugation ? {conjugation} : {}) },
   };
 }
 
@@ -516,15 +530,14 @@ function addStandaloneArticleForms(index: Map<string, DictionaryMatch[]>, card: 
   for (const row of chartRows(card)) {
     row.cells.forEach((cell, columnIndex) => {
       for (const form of expandKnownForms(cell)) {
-        const key = normalizeDictionaryKey(form);
-        const existingArticle = index.get(key)?.some((item) => item.headword === "ὁ, ἡ, τό");
-        if (existingArticle) continue;
+
         addMatch(index, form, {
           headword: "ὁ, ἡ, τό",
           definition: "the (definite article)",
           source: sourceName(card, "Groton, From Alpha to Omega"),
           sourceRef: sourceRef(card),
-          morphology: [[row.label, chartColumns(card)[columnIndex]].filter(Boolean).join(" · ")].filter(Boolean),
+          greek: {partOfSpeech: "article"},
+          morphology: [[grammarGroup(card), row.label, chartColumns(card)[columnIndex]].filter(Boolean).join(" · ")].filter(Boolean),
         }, true);
       }
     });
@@ -655,7 +668,10 @@ function addGrammarForms(index: Map<string, DictionaryMatch[]>, deck: DeckDefini
       continue;
     }
     const lemma = grammarLemma(card);
-    const lexicalMatch = lemma ? index.get(normalizeDictionaryKey(lemma))?.[0] : null;
+    const lexicalMatch = lemma ? index.get(normalizeDictionaryKey(lemma))?.find(match =>
+      normalizeDictionaryKey(headwordForms(match.headword)[0] ?? "") === normalizeDictionaryKey(lemma)
+      && (grammarGroup(card).includes("Relative Pronoun") ? match.greek?.partOfSpeech === "pronoun" : true)
+    ) : null;
     if (!lexicalMatch) {
       addStandaloneArticleForms(index, card);
       continue;
@@ -728,6 +744,7 @@ function addLesson20NounInflections(index: Map<string, DictionaryMatch[]>) {
       definition: vocabulary.meaning,
       source: "Groton, From Alpha to Omega, Lesson 20",
       sourceRef: vocabulary.source_ref,
+      greek: vocabularyMatch({id:vocabulary.id, deckId:"alpha-omega-lesson20-vocab", front:vocabulary.greek, back:vocabulary.meaning, metadata:{partOfSpeech:vocabulary.part_of_speech}} as StudyCard, "Groton").greek,
       morphology: [item.morphology],
     }, true);
   }
@@ -822,14 +839,15 @@ function addLesson22MiddlePassiveForms(index: Map<string, DictionaryMatch[]>) {
   add("ἄγω", ["ἦγμαι","ἦξαι","ἦκται","ἤγμεθα","ἦχθε"], ["ἤγμην","ἦξο","ἦκτο","ἤγμεθα","ἦχθε"], "ἦχθαι");
 }
 
-function addLesson24ActiveParticiples(index: Map<string, DictionaryMatch[]>, vocabularyDecks: DeckDefinition[]) {
+function addLesson24ActiveParticiples(index: Map<string, DictionaryMatch[]>, vocabularyDecks: DeckDefinition[], grammarDecks: DeckDefinition[]) {
+  const charts = grammarDecks.filter(deck => deck.id === "alpha-omega-lesson24-grammar").flatMap(deck => deck.cards);
   const sets = [
-    { tense: "Present", slot: 0, terminal: "ω", endings: ["ων","οντος","οντι","οντα","οντες","οντων","ουσι","ουσιν","οντας","ουσα","ουσης","ουση","ουσαν","ουσαι","ουσων","ουσαις","ουσας","ον"] },
-    { tense: "Future", slot: 1, terminal: "ω", endings: ["ων","οντος","οντι","οντα","οντες","οντων","ουσι","ουσιν","οντας","ουσα","ουσης","ουση","ουσαν","ουσαι","ουσων","ουσαις","ουσας","ον"] },
-    { tense: "Perfect", slot: 3, terminal: "α", endings: ["ως","οτος","οτι","οτα","οτες","οτων","οσι","οσιν","οτας","υια","υιας","υιαι","υιων","υιαις","ος"] },
+    { tense: "Present", slot: 0, terminal: "ω", chart: "Present / Second Aorist Active Participle Endings" },
+    { tense: "Future", slot: 1, terminal: "ω", chart: "Present / Second Aorist Active Participle Endings" },
+    { tense: "Perfect", slot: 3, terminal: "α", chart: "Perfect Active Participle Endings" },
   ];
   for (const deck of vocabularyDecks) for (const card of deck.cards) {
-    if (!partOfSpeech(card).includes("verb")) continue;
+    if (partOfSpeech(card) !== "verb") continue;
     const parts = card.front.split(",").map(x=>x.trim());
     const match = vocabularyMatch(card, "Groton, From Alpha to Omega");
     for (const set of sets) {
@@ -837,7 +855,18 @@ function addLesson24ActiveParticiples(index: Map<string, DictionaryMatch[]>, voc
       if (!raw || raw.includes("/") || raw.includes("(")) continue;
       const key = normalizeDictionaryKey(raw);
       if (!key.endsWith(set.terminal) || (set.slot < 2 && /[αεο]ω$/u.test(key))) continue;
-      for (const ending of set.endings) addMatch(index, key.slice(0,-1)+ending, {...match, sourceRef: "Groton Lesson 24, §§146–148; regular active participle morphology", morphology: [set.tense+" Active Participle"]}, true);
+      const stem = key.slice(0,-1);
+      for (const chart of charts.filter(chart => grammarGroup(chart).startsWith(set.chart))) {
+        const number = grammarGroup(chart).endsWith("Plural") ? "Plural" : "Singular";
+        for (const row of chartRows(chart)) row.cells.forEach((cell,col) => {
+          // Perfect stems retain their actual κ (if any); the chart brackets κ.
+          const cleaned = set.slot === 3 ? cell.replace(/\[κ\]/gu,"") : cell;
+          for (const ending of endingVariants(cleaned)) addMatch(index, stem + ending, {
+            ...match, sourceRef: combinedSourceRef(match,chart),
+            morphology: [`${set.tense} Active Participle · ${row.label} · ${number} · ${chartColumns(chart)[col]}`],
+          },true);
+        });
+      }
     }
   }
 }
@@ -853,13 +882,14 @@ export function buildGreekTranslationIndex(grotonVocabularyDecks: DeckDefinition
   for (const deck of grotonGrammarDecks) addGrammarForms(index, deck);
   addGrotonLesson20PerfectForms(index);
   if (grotonGrammarDecks.some(deck => deck.id === "alpha-omega-lesson22-grammar")) addLesson22MiddlePassiveForms(index);
-  if (grotonGrammarDecks.some(deck => deck.id === "alpha-omega-lesson24-grammar")) addLesson24ActiveParticiples(index, vocabularyIncludingLesson20);
+  if (grotonGrammarDecks.some(deck => deck.id === "alpha-omega-lesson24-grammar")) addLesson24ActiveParticiples(index, vocabularyIncludingLesson20, grotonGrammarDecks);
   // Contracted present form in the user's Lesson 20 exercise, sentence 9.
   const zeteo = lesson20Vocabulary[0];
   addMatch(index, "ζητῶ", {
     headword: zeteo.greek, definition: zeteo.meaning,
     source: "Groton, From Alpha to Omega, Lesson 20",
     sourceRef: zeteo.source_ref,
+    greek: {partOfSpeech:"verb",conjugation:"ε-contract ω-verb"},
     morphology: ["Present Active Indicative · 1st person singular (contract)"],
   }, true);
   if (kuboDeck) addVocabularyDeck(index, kuboDeck, "Kubo New Testament Vocabulary");

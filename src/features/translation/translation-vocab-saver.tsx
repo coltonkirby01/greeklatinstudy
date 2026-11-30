@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import type { DictionaryMatch, TranslationHelperLanguage } from "./dictionary-sources";
 import { latinInflectionClass } from "./latin-grammar-display";
 import { latinGrammaticalPreview } from "./latin-morphology-preview";
+import { greekGrammaticalPreview, greekInflectionClass, greekPartOfSpeech } from "./greek-grammar-display";
 import { deleteTranslationVocabEntry, listTranslationVocabEntries, saveTranslationVocabEntry } from "./translation-vocab-repository";
 import { dictionaryChoiceKey, distinctDictionaryChoices, vocabEntryKey, type TranslationVocabEntry } from "./translation-vocab-model";
 
@@ -27,6 +28,7 @@ const partOfSpeechLabels: Record<string, string> = {
   interjection: "Interjection",
   pronoun: "Pronoun",
   numeral: "Numeral",
+  article: "Article",
   supine: "Supine",
   enclitic: "Enclitic",
   prefix: "Prefix",
@@ -184,12 +186,13 @@ export function TranslationVocabSaver({ language, surfaceWord, matches, user }: 
       const key = dictionaryChoiceKey(choice);
       const saved = entryByKey.has(key);
       const whitaker = choice.whitaker;
-      const partOfSpeechLabel = displayPartOfSpeech(whitaker?.partOfSpeech);
+      const pos = language === "latin" ? whitaker?.partOfSpeech : greekPartOfSpeech(choice);
+      const partOfSpeechLabel = displayPartOfSpeech(pos);
       const grammarPreview = language === "latin"
         ? latinGrammaticalPreview(choice.morphology, whitaker?.partOfSpeech)
-        : grammaticalPreview(choice.morphology, whitaker?.partOfSpeech);
+        : greekGrammaticalPreview(choice);
       const degreePreview = language === "latin" ? comparisonPreview(choice.morphology, whitaker?.rawAnalyses) : null;
-      const inflectionClass = language === "latin" ? latinInflectionClass(choice) : null;
+      const inflectionClass = language === "latin" ? latinInflectionClass(choice) : greekInflectionClass(choice);
       const meaningPreview = definitionPreview(choice.definition);
       return <details className="translation-vocab-definition" key={key}>
         <summary>
@@ -198,6 +201,7 @@ export function TranslationVocabSaver({ language, surfaceWord, matches, user }: 
             {partOfSpeechLabel && <span className="translation-vocab-summary-pos">{partOfSpeechLabel}</span>}
             {degreePreview && <span className="translation-vocab-summary-degree">{degreePreview}</span>}
             {grammarPreview && <span className="translation-vocab-summary-grammar">{grammarPreview}</span>}
+            {language === "greek" && inflectionClass && <span className="translation-vocab-summary-pos">{inflectionClass.value}</span>}
           </span>
         </summary>
 
@@ -216,7 +220,8 @@ export function TranslationVocabSaver({ language, surfaceWord, matches, user }: 
           </div>
 
           <InfoSection label="Headword"><div className="translation-vocab-headword">{choice.headword}</div></InfoSection>
-          <InfoSection label="Part of speech">{whitaker?.partOfSpeech}</InfoSection>
+          <InfoSection label="Part of speech">{pos}</InfoSection>
+          {language === "greek" && <InfoSection label="Lexical gender">{choice.greek?.gender}</InfoSection>}
           {inflectionClass && <InfoSection label={inflectionClass.label}>{inflectionClass.value}</InfoSection>}
           {degreePreview && <InfoSection label="Degree of comparison">{degreePreview}</InfoSection>}
           <InfoSection label="Meaning"><p>{choice.definition}</p></InfoSection>

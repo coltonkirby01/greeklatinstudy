@@ -31,7 +31,7 @@ export function distinctDictionaryChoices(matches: readonly DictionaryMatch[]) {
       continue;
     }
     const morphology = [...new Set([...(current.morphology ?? []), ...(match.morphology ?? [])])];
-    byKey.set(key, { ...current, ...(morphology.length ? { morphology } : {}) });
+    byKey.set(key, { ...current, ...(morphology.length ? { morphology } : {}), ...(match.greek || current.greek ? {greek: {...match.greek, ...current.greek}} : {}) });
   }
   return [...byKey.values()];
 }
