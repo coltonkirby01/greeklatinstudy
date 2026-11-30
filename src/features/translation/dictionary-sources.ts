@@ -984,6 +984,13 @@ function addLesson23ExerciseForms(index:Map<string,DictionaryMatch[]>,vocabulary
     ["ἀπολείψειν","lesson8-v2","Future Active Infinitive · Compound ἀπολείπω (leave behind)"],
   ];
   const byId=new Map(vocabularyDecks.flatMap(deck=>deck.cards).map(card=>[card.id,card]));
+  // The exercise uses Attic τήμερον and the elided demonstrative οἵδε.
+  const today=byId.get("lesson23-v8");
+  addMatch(index,"Σώκρατες",{headword:"Σωκράτης",definition:"Socrates",source:"Groton, From Alpha to Omega",sourceRef:"Groton, Lesson 23, §144, p. 150 (proper name)",greek:{partOfSpeech:"noun",gender:"masculine"},morphology:["Third Declension · Vocative · Singular · Masculine"]},true);
+  addMatch(index,"τότ᾽",{headword:"τότε",definition:"then, at that time",source:"Groton, From Alpha to Omega",sourceRef:"Groton, Lesson 23, §144, p. 150 (elision)",greek:{partOfSpeech:"adverb"}},true);
+  if(today) addMatch(index,"τήμερον",{...vocabularyMatch(today,"Groton, From Alpha to Omega"),sourceRef:"Groton, Lesson 23, §144, p. 150 (Attic variant)"},true);
+  const demonstrative=vocabularyDecks.flatMap(deck=>deck.cards).find(card=>normalizeDictionaryKey(headwordForms(card.front)[0]??"")==="οδε");
+  if(demonstrative) addMatch(index,"οἵδ᾽",{...vocabularyMatch(demonstrative,"Groton, From Alpha to Omega"),sourceRef:"Groton, Lesson 23, §144, p. 150 (elision)",morphology:["Demonstrative · Nominative · Plural · Masculine"]},true);
   for(const [form,id,morphology] of entries){
     const card=byId.get(id);if(!card)continue;
     const match=vocabularyMatch(card,"Groton, From Alpha to Omega");
