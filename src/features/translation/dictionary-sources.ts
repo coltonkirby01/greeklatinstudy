@@ -280,8 +280,9 @@ function adjectiveSingularColumn(grammarCard: StudyCard, descriptor: string) {
 function addAdjectiveInflections(index: Map<string, DictionaryMatch[]>, card: StudyCard, match: DictionaryMatch, grammarCards: StudyCard[]) {
   const forms = headwordForms(card.front);
   const masculine = forms[0] ? normalizeDictionaryKey(forms[0]) : "";
-  const feminine = forms[1] ? normalizeDictionaryKey(forms[1]) : "";
-  const neuter = forms[2] ? normalizeDictionaryKey(forms[2]) : "";
+  const twoEnding = forms.length === 2 && normalizeDictionaryKey(forms[1]) === "ον" && masculine.endsWith("οσ");
+  const feminine = twoEnding ? masculine : forms[1] ? normalizeDictionaryKey(forms[1]) : "";
+  const neuter = twoEnding ? "ον" : forms[2] ? normalizeDictionaryKey(forms[2]) : "";
   if (!masculine || !feminine || !neuter) return;
 
   const adjectiveCharts = grammarCards.filter((grammarCard) => {
@@ -298,10 +299,12 @@ function addAdjectiveInflections(index: Map<string, DictionaryMatch[]>, card: St
   for (const grammarCard of adjectiveCharts) {
     const gender = adjectiveGender(grammarGroup(grammarCard));
     if (!gender || seen.has(gender)) continue;
+    if (twoEnding && gender === "feminine") continue;
     const descriptor = gender === "masculine" ? masculine : gender === "feminine" ? feminine : neuter;
     const variant = adjectiveSingularColumn(grammarCard, descriptor);
     if (!variant) continue;
     addStemmedChartForms(index, stem, match, grammarCard, [variant.singularColumn, ...columnIndexes(grammarCard, "plural")]);
+    if (twoEnding && gender === "masculine") for (const row of chartRows(grammarCard)) for (const col of [variant.singularColumn, ...columnIndexes(grammarCard,"plural")]) for (const ending of endingVariants(row.cells[col] ?? "")) addMatch(index,stem+ending,{...match,sourceRef:combinedSourceRef(match,grammarCard),morphology:[morphologyLabel(grammarCard,row,col).replace("Masculine","Feminine")]});
     seen.add(gender);
   }
 }
@@ -362,7 +365,7 @@ function addVerbInflections(index: Map<string, DictionaryMatch[]>, card: StudyCa
 function aoristPrincipalParts(card: StudyCard): string[] {
   const supplied = typeof card.metadata?.thirdPrincipalPart === "string"
     ? card.metadata.thirdPrincipalPart
-    : card.front.split(",").slice(2).join(",");
+    : card.front.split(",")[2] ?? "";
   return supplied ? (supplied.match(greekTokenPattern) ?? []) : [];
 }
 
@@ -377,9 +380,14 @@ function unaugmentedAoristStem(card: StudyCard, principalPart: string, augmented
     "lesson8-v1": "ευρ",      // εὗρον → εὑρεῖν
     "lesson10-v1": "ειπ",    // εἶπον → εἰπεῖν
     "lesson14-v2": "ενεγκ", // ἤνεγκον → ἐνεγκεῖν
+    "lesson22-v1": "αγαγ", // ἤγαγον → ἀγαγεῖν
+    "lesson23-v1": "ιδ", // εἶδον → ἰδεῖν
+    "lesson21-v1": "αποθαν", // ἀπέθανον → ἀποθανεῖν
   };
   if (special[card.id] && /ον$/u.test(normalizeDictionaryKey(principalPart))) return special[card.id];
   const lemma = normalizeDictionaryKey(headwordForms(card.front)[0] ?? "");
+  const compound: Record<string,string> = {"lesson21-v2":"αποκτειν"};
+  if (compound[card.id]) return compound[card.id];
   if (augmented.startsWith("ε") && !lemma.startsWith("ε")) return augmented.slice(1);
   if (augmented.startsWith("η") && /^[αε]/u.test(lemma)) return lemma[0] + augmented.slice(1);
   return augmented;
@@ -399,7 +407,7 @@ function addAoristInflections(index: Map<string, DictionaryMatch[]>, card: Study
 
     for (const chart of grammarCards) {
       const group = grammarGroup(chart);
-      if (!group.startsWith(isSecond ? "Second Aorist " : "First Aorist ") || !group.includes("Endings")) continue;
+      if (!group.startsWith(isSecond ? "Second Aorist " : "First Aorist ") || !group.includes("Endings") || group.includes("Participle")) continue;
       // Avoid guessing middle forms of unsigmatic first aorists.
       if (!isSecond && !hasSeparateSigma && !/[ξψ]α$/u.test(aorist) && group.includes("Middle")) continue;
       const base = group.includes("Indicative") ? augmentedBase : plainBase;
@@ -839,34 +847,184 @@ function addLesson22MiddlePassiveForms(index: Map<string, DictionaryMatch[]>) {
   add("ἄγω", ["ἦγμαι","ἦξαι","ἦκται","ἤγμεθα","ἦχθε"], ["ἤγμην","ἦξο","ἦκτο","ἤγμεθα","ἦχθε"], "ἦχθαι");
 }
 
-function addLesson24ActiveParticiples(index: Map<string, DictionaryMatch[]>, vocabularyDecks: DeckDefinition[], grammarDecks: DeckDefinition[]) {
-  const charts = grammarDecks.filter(deck => deck.id === "alpha-omega-lesson24-grammar").flatMap(deck => deck.cards);
-  const sets = [
-    { tense: "Present", slot: 0, terminal: "ω", chart: "Present / Second Aorist Active Participle Endings" },
-    { tense: "Future", slot: 1, terminal: "ω", chart: "Present / Second Aorist Active Participle Endings" },
-    { tense: "Perfect", slot: 3, terminal: "α", chart: "Perfect Active Participle Endings" },
-  ];
+// Complete explicit paradigms for irregular nouns and adjectives through Lesson 24.
+// Order is Nom, Gen, Dat, Acc, Voc, singular then plural. A dash means no supplied form.
+function addAdditionalNominalParadigms(index: Map<string, DictionaryMatch[]>, vocabularyDecks: DeckDefinition[]) {
+  const paradigms: Record<string,{forms:string; kind:string; gender?:string}[]> = {
+    "lesson23-v2":[{forms:"ἔτος ἔτους ἔτει ἔτος ἔτος ἔτη ἐτῶν ἔτεσι(ν) ἔτη ἔτη",kind:"Third Declension",gender:"Neuter"}],
+    "lesson23-v4":[{forms:"νύξ νυκτός νυκτί νύκτα νύξ νύκτες νυκτῶν νυξί(ν) νύκτας νύκτες",kind:"Third Declension",gender:"Feminine"}],
+    "lesson24-v3":[{forms:"ἐλπίς ἐλπίδος ἐλπίδι ἐλπίδα ἐλπί ἐλπίδες ἐλπίδων ἐλπίσι(ν) ἐλπίδας ἐλπίδες",kind:"Third Declension",gender:"Feminine"}],
+    "lesson20-v5":[{forms:"Ἑλλάς Ἑλλάδος Ἑλλάδι Ἑλλάδα Ἑλλάς - - - - -",kind:"Third Declension",gender:"Feminine"}],
+    "lesson20-v6":[{forms:"Ἕλλην Ἕλληνος Ἕλληνι Ἕλληνα Ἕλλην Ἕλληνες Ἑλλήνων Ἕλλησι(ν) Ἕλληνας Ἕλληνες",kind:"Third Declension",gender:"Masculine/Feminine"}],
+    "lesson20-v3":[{forms:"γῆ γῆς γῇ γῆν γῆ γαῖ γῶν γαῖς γᾶς γαῖ",kind:"First Declension",gender:"Feminine"}],
+    "lesson18-v9":[
+      {forms:"πολύς πολλοῦ πολλῷ πολύν πολύ πολλοί πολλῶν πολλοῖς πολλούς πολλοί",kind:"Irregular Adjective",gender:"Masculine"},
+      {forms:"πολλή πολλῆς πολλῇ πολλήν πολλή πολλαί πολλῶν πολλαῖς πολλάς πολλαί",kind:"Irregular Adjective",gender:"Feminine"},
+      {forms:"πολύ πολλοῦ πολλῷ πολύ πολύ πολλά πολλῶν πολλοῖς πολλά πολλά",kind:"Irregular Adjective",gender:"Neuter"}],
+    "lesson22-v4":[{forms:"ἄλλο ἄλλου ἄλλῳ ἄλλο ἄλλο ἄλλα ἄλλων ἄλλοις ἄλλα ἄλλα",kind:"First/Second Declension Adjective",gender:"Neuter"}],
+  };
+  const cases = ["Nominative","Genitive","Dative","Accusative","Vocative"];
   for (const deck of vocabularyDecks) for (const card of deck.cards) {
-    if (partOfSpeech(card) !== "verb") continue;
-    const parts = card.front.split(",").map(x=>x.trim());
-    const match = vocabularyMatch(card, "Groton, From Alpha to Omega");
-    for (const set of sets) {
-      const raw = parts[set.slot];
-      if (!raw || raw.includes("/") || raw.includes("(")) continue;
-      const key = normalizeDictionaryKey(raw);
-      if (!key.endsWith(set.terminal) || (set.slot < 2 && /[αεο]ω$/u.test(key))) continue;
-      const stem = key.slice(0,-1);
-      for (const chart of charts.filter(chart => grammarGroup(chart).startsWith(set.chart))) {
-        const number = grammarGroup(chart).endsWith("Plural") ? "Plural" : "Singular";
-        for (const row of chartRows(chart)) row.cells.forEach((cell,col) => {
-          // Perfect stems retain their actual κ (if any); the chart brackets κ.
-          const cleaned = set.slot === 3 ? cell.replace(/\[κ\]/gu,"") : cell;
-          for (const ending of endingVariants(cleaned)) addMatch(index, stem + ending, {
-            ...match, sourceRef: combinedSourceRef(match,chart),
-            morphology: [`${set.tense} Active Participle · ${row.label} · ${number} · ${chartColumns(chart)[col]}`],
-          },true);
+    for (const paradigm of paradigms[card.id] ?? []) {
+      const match = vocabularyMatch(card,"Groton, From Alpha to Omega");
+      paradigm.forms.split(" ").forEach((form,i) => {
+        if (form === "-") return;
+        for (const variant of expandOptionalForm(form)) addMatch(index,variant,{...match,sourceRef:match.sourceRef+"; standard Attic paradigm",morphology:[`${paradigm.kind} · ${cases[i%5]} · ${i<5?"Singular":"Plural"} · ${paradigm.gender??""}`]},true);
+      });
+    }
+  }
+}
+
+function principalSlot(card:StudyCard, slot:number) {
+  const explicit = slot === 2 ? card.metadata?.thirdPrincipalPart : slot === 3 ? card.metadata?.fourthPrincipalPart : slot === 4 ? card.metadata?.fifthPrincipalPart : undefined;
+  const raw = typeof explicit === "string" && explicit.trim() ? explicit : card.front.split(",")[slot] ?? "";
+  return greekTokens(raw).map(normalizeDictionaryKey);
+}
+
+// Contraction of a present stem vowel with the thematic suffix's initial vowel.
+function contractEnding(vowel:string,ending:string) {
+  const pairs: Record<string, Record<string,string>> = {
+    "α":{"ου":"ω","ει":"α","ε":"α","ο":"ω","ω":"ω","η":"α"},
+    "ε":{"ου":"ου","ει":"ει","ε":"ει","ο":"ου","ω":"ω","η":"η"},
+    "ο":{"ου":"ου","ει":"οι","ε":"ου","ο":"ου","ω":"ω","η":"οι"},
+  };
+  const map = pairs[vowel];
+  if (!map) return ending;
+  const prefix = ["ου","ει","ε","ο","ω","η"].find(x=>ending.startsWith(x));
+  return prefix ? map[prefix]+ending.slice(prefix.length) : vowel+ending;
+}
+
+function temporalAugment(stem:string,lemma:string) {
+  if (lemma === "εχω") return "ειχ";
+  if (lemma === "οραω") return "εωρα";
+  if (lemma === "ευρισκω") return "ευρισκ";
+  if (stem.startsWith("ει") || stem.startsWith("ευ") || stem.startsWith("ου")) return stem;
+  if (stem.startsWith("αι") || stem.startsWith("αυ")) return "η"+stem.slice(1);
+  if (stem.startsWith("α") || stem.startsWith("ε")) return "η"+stem.slice(1);
+  if (stem.startsWith("ο")) return "ω"+stem.slice(1);
+  if (stem.startsWith("ρ")) return "ερ"+stem;
+  if (/^[ηιωυ]/u.test(stem)) return stem;
+  return "ε"+stem;
+}
+
+function addExpandedVerbForms(index:Map<string,DictionaryMatch[]>,vocabularyDecks:DeckDefinition[],grammarDecks:DeckDefinition[]) {
+  const charts=grammarDecks.flatMap(d=>d.cards);
+  const hasPerfect=grammarDecks.some(d=>d.id==="alpha-omega-lesson20-grammar");
+  const hasMP=grammarDecks.some(d=>d.id==="alpha-omega-lesson22-grammar");
+  for(const deck of vocabularyDecks) for(const card of deck.cards) {
+    if(partOfSpeech(card)!=="verb") continue;
+    const match=vocabularyMatch(card,"Groton, From Alpha to Omega");
+    const lemma=principalSlot(card,0)[0]??"";
+    if(!lemma || lemma==="ειμι") continue;
+    const emit=(form:string,analysis:string,ref:string)=>addMatch(index,form,{...match,sourceRef:(match.sourceRef??match.source)+"; "+ref,morphology:[analysis]},true);
+    const present=thematicStem(lemma);
+    const cv=present && /[αεο]$/u.test(present) && lemma.endsWith("ω") ? present.at(-1)??"" : "";
+    for(const chart of charts) {
+      const group=grammarGroup(chart);
+      if(!verbEndingChart(chart)) continue;
+      const future=group.includes("Future"), imperfect=group.includes("Imperfect");
+      const bases=future?principalSlot(card,1):[lemma];
+      for(const part of bases) {
+        const stem=thematicStem(part);
+        if(!stem) continue;
+        const rawFuture = card.front.split(",")[1]??"";
+        // Circumflexed future -ῶ/-οῦμαι is a contracted ε-type future.
+        const contractedFuture=future && !/[σξψ]$/u.test(stem) && /[\u0342]/u.test(rawFuture.normalize("NFD"));
+        if(future && group.includes("Active") && part.endsWith("ομαι")) continue;
+        if(future && group.includes("Middle") && !part.endsWith("ομαι")) continue;
+        if(!future && group.includes("Active") && lemma.endsWith("ομαι")) continue;
+        const actualVowel=future?(contractedFuture?"ε":""):cv;
+        if(!actualVowel && !future && !imperfect) continue; // already indexed by regular charts
+        let base=future?stem:present;
+        if(!base) continue;
+        if(!future && actualVowel) base=base.slice(0,-1);
+        if(future && contractedFuture && part.endsWith("ουμαι")) base=part.slice(0,-5);
+        if(imperfect) base=temporalAugment(base,lemma);
+        if(imperfect && cv && lemma==="οραω") base="εωρ";
+        for(const row of chartRows(chart)) row.cells.forEach((cell,col)=>{
+          for(let ending of endingVariants(cell)){
+            if(future && (actualVowel||/[σξψ]$/u.test(base!)) && ending.startsWith("σ")) ending=ending.slice(1);
+            if(actualVowel) ending=contractEnding(actualVowel,ending);
+            emit(base!+ending,morphologyLabel(chart,row,col),"Groton chart; standard Attic contraction/augment");
+          }
         });
       }
+    }
+    if(hasPerfect) for(const part of principalSlot(card,3)) {
+      if(!part.endsWith("α")) continue;
+      const base=part.slice(0,-1);
+      for(const [ending,label] of perfectActiveEndings) emit(base+ending,"Perfect Active Indicative · "+label,"Groton Lesson 20; fourth principal part");
+      emit(base+"εναι","Perfect Active Infinitive","Groton Lesson 20; fourth principal part");
+      // Pluperfect with augment, where consonant onset is straightforward.
+      if(!/^[αεηιουω]/u.test(base)) for(const [ending,label] of pluperfectActiveEndings) emit("ε"+base+ending,"Pluperfect Active Indicative · "+label,"Groton Lesson 20; fourth principal part");
+    }
+    if(hasMP) for(const part of principalSlot(card,4)) {
+      if(!part.endsWith("μαι")) continue;
+      const base=part.slice(0,-3);
+      if(!/[αεηιουω]$/u.test(base)) continue; // consonant-stem assimilation requires a separate paradigm
+      const persons=["1st singular","2nd singular","3rd singular","1st plural","2nd plural","3rd plural"];
+      ["μαι","σαι","ται","μεθα","σθε","νται"].forEach((end,i)=>emit(base+end,"Perfect Middle/Passive Indicative · "+persons[i],"Groton Lesson 22; fifth principal part"));
+      emit(base+"σθαι","Perfect Middle/Passive Infinitive","Groton Lesson 22; fifth principal part");
+      if(!/^[αεηιουω]/u.test(base)) ["μην","σο","το","μεθα","σθε","ντο"].forEach((end,i)=>emit("ε"+base+end,"Pluperfect Middle/Passive Indicative · "+persons[i],"Groton Lesson 22; fifth principal part"));
+    }
+  }
+}
+
+function addLesson23ExerciseForms(index:Map<string,DictionaryMatch[]>,vocabularyDecks:DeckDefinition[]) {
+  // Explicitly attested forms from the user-supplied Lesson 23 p.150 exercise.
+  const entries: [string,string,string][] = [
+    ["βέβλαπται","lesson5-v2","Perfect Middle/Passive Indicative · 3rd singular"],
+    ["ἐρρίφεσαν","lesson20-v2","Pluperfect Active Indicative · 3rd plural"],
+    ["ὁρᾶσθαι","lesson23-v1","Present Middle/Passive Infinitive"],
+    ["ἑώρα","lesson23-v1","Imperfect Active Indicative · 3rd singular"],
+    ["ὄψεσθε","lesson23-v1","Future Middle Indicative · 2nd plural"],
+    ["εἶδες","lesson23-v1","Second Aorist Active Indicative · 2nd singular"],
+    ["ἤγαγον","lesson22-v1","Second Aorist Active Indicative · 1st singular"],
+    ["ἤγαγον","lesson22-v1","Second Aorist Active Indicative · 3rd plural"],
+    ["ἀπολείψειν","lesson8-v2","Future Active Infinitive · Compound ἀπολείπω (leave behind)"],
+  ];
+  const byId=new Map(vocabularyDecks.flatMap(deck=>deck.cards).map(card=>[card.id,card]));
+  for(const [form,id,morphology] of entries){
+    const card=byId.get(id);if(!card)continue;
+    const match=vocabularyMatch(card,"Groton, From Alpha to Omega");
+    if(form==="ἀπολείψειν") {match.headword="ἀπολείπω";match.definition="leave behind, abandon";}
+    addMatch(index,form,{...match,sourceRef:"Groton, Lesson 23, §144, p. 150 (user-supplied exercise); grammatical analysis",morphology:[morphology]},true);
+  }
+}
+
+function addLesson24ActiveParticiples(index: Map<string, DictionaryMatch[]>, vocabularyDecks: DeckDefinition[], grammarDecks: DeckDefinition[]) {
+  const charts = grammarDecks.filter(deck => deck.id === "alpha-omega-lesson24-grammar").flatMap(deck => deck.cards);
+  for (const deck of vocabularyDecks) for (const card of deck.cards) {
+    if (partOfSpeech(card) !== "verb") continue;
+    const match = vocabularyMatch(card, "Groton, From Alpha to Omega");
+    const forms:{tense:string;stem:string;chart:string;contract?:string;stripSigma?:boolean}[]=[];
+    for(const raw of principalSlot(card,0)) if(raw.endsWith("ω") && raw!=="ειμι") {
+      const stem=raw.slice(0,-1), vowel=/[αεο]$/u.test(stem)?stem.at(-1):undefined;
+      forms.push({tense:"Present",stem:vowel?stem.slice(0,-1):stem,contract:vowel,chart:"Present / Second Aorist Active Participle Endings"});
+    }
+    for(const raw of principalSlot(card,1)) if(raw.endsWith("ω")) {
+      const stem=raw.slice(0,-1), contracted=!/[σξψ]$/u.test(stem) && /[\u0342]/u.test((card.front.split(",")[1]??"").normalize("NFD"));
+      forms.push({tense:"Future",stem,contract:contracted?"ε":undefined,chart:"Present / Second Aorist Active Participle Endings"});
+    }
+    for(const raw of principalSlot(card,2)) {
+      if(raw.endsWith("ον")) forms.push({tense:"Second Aorist",stem:unaugmentedAoristStem(card,raw,raw.slice(0,-2)),chart:"Present / Second Aorist Active Participle Endings"});
+      else if(raw.endsWith("α")) {
+        const sigmatic=raw.endsWith("σα");
+        const stem=unaugmentedAoristStem(card,raw,raw.slice(0,sigmatic?-2:-1));
+        forms.push({tense:"First Aorist",stem,chart:"First Aorist Active Participle Endings",stripSigma:!sigmatic});
+      }
+    }
+    for(const raw of principalSlot(card,3)) if(raw.endsWith("α")) forms.push({tense:"Perfect",stem:raw.slice(0,-1),chart:"Perfect Active Participle Endings"});
+    for(const set of forms) for(const chart of charts.filter(chart=>grammarGroup(chart).startsWith(set.chart))) {
+      const number=grammarGroup(chart).endsWith("Plural")?"Plural":"Singular";
+      for(const row of chartRows(chart)) row.cells.forEach((cell,col)=>{
+        const cleaned=set.tense==="Perfect"?cell.replace(/\[κ\]/gu,""):cell;
+        for(let ending of endingVariants(cleaned)){
+          if(set.stripSigma && ending.startsWith("σ")) ending=ending.slice(1);
+          if(set.contract) ending=contractEnding(set.contract,ending);
+          addMatch(index,set.stem+ending,{...match,sourceRef:combinedSourceRef(match,chart),morphology:[`${set.tense} Active Participle · ${row.label} · ${number} · ${chartColumns(chart)[col]}`]},true);
+        }
+      });
     }
   }
 }
@@ -878,9 +1036,12 @@ export function buildGreekTranslationIndex(grotonVocabularyDecks: DeckDefinition
   for (const deck of vocabularyIncludingLesson20) addVocabularyDeck(index, deck, "Groton, From Alpha to Omega");
   addProductiveGrotonForms(index, vocabularyIncludingLesson20, grotonGrammarDecks);
   addLesson16NounForms(index, vocabularyIncludingLesson20);
+  addAdditionalNominalParadigms(index,vocabularyIncludingLesson20);
+  addExpandedVerbForms(index,vocabularyIncludingLesson20,grotonGrammarDecks);
   addLesson20NounInflections(index);
   for (const deck of grotonGrammarDecks) addGrammarForms(index, deck);
   addGrotonLesson20PerfectForms(index);
+  if (grotonGrammarDecks.some(deck=>deck.id==="alpha-omega-lesson23-grammar")) addLesson23ExerciseForms(index,vocabularyIncludingLesson20);
   if (grotonGrammarDecks.some(deck => deck.id === "alpha-omega-lesson22-grammar")) addLesson22MiddlePassiveForms(index);
   if (grotonGrammarDecks.some(deck => deck.id === "alpha-omega-lesson24-grammar")) addLesson24ActiveParticiples(index, vocabularyIncludingLesson20, grotonGrammarDecks);
   // Contracted present form in the user's Lesson 20 exercise, sentence 9.
