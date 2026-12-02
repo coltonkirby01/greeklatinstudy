@@ -88,6 +88,17 @@ describe("Groton through Lesson 24",()=>{
     ];
     for(const [word,id,grammar] of samples) expect(matchesVocabulary(word,id,grammar),word+" "+grammar).toBe(true);
   });
+  it("preserves gender, number and case in every transposed Lesson 23 chart cell",()=>{
+    const lesson=grammar.find(x=>x.n===23)!;
+    for(const card of lesson.cards) {
+      const gender=card.category.split(" — ")[1];
+      const id=card.id.includes("relative-pronoun")?"lesson23-v6":"lesson23-v7";
+      for(const row of card.rows) row.cells.forEach((word,i)=>{
+        const expected=[card.category,row.label,card.columns[i]].join(" · ");
+        expect(matchesVocabulary(word.replace("(ν)","ν"),id,expected),word+" "+gender+" "+expected).toBe(true);
+      });
+    }
+  });
   it("has a dictionary result for each word in the supplied Lesson 23 exercise text",()=>{
     const text="μηδὲ πείθου τούτῳ τῷ ἀναξίῳ ἀγγέλῳ μηδὲ πράττε πάντα ἃ κελεύει πάντες οἱ ἀμφὶ σὲ καὶ σὺ αὐτός ὦ Σώκρατες ὄψεσθε τὸν ἐμὸν θησαυρὸν ὃς ἄξιός ἐστιν ὁρᾶσθαι οἳ τὴν ἀληθῆ εἰρήνην εὑρήκασιν οἵδ᾽ οἱ ἄνθρωποι εὐδαίμονές εἰσιν πολλὰς ἡμέρας ἐζητήκαμεν τὰ ζῷα ἃ ὁ ἡμέτερος δεσπότης ἐθέλει ἔχειν τί εἶδες ἐπεὶ ἐτρέψω εἰς τὴν ἀγοράν εἰπέ μοι τὸν πάντα λόγον ἕως ἀκούω ἕως με ἑώρα αὕτη ᾗ δουλεύω οὐκ εἶχον αὐτῇ κλέψαι ὀβολούς τινας ὀλίγου χρόνου ἐρρίφεσαν εἰς τὴν ἅμαξαν πάντα τὰ γέρα ἃ τότ᾽ αὐτῷ ἦν κατ᾽ ἐμοῦ τε καὶ σοῦ αἰτίαι τινὲς τήμερον λέγονται ὑπὸ τούτου τοῦ ῥήτορος ὃς ἡμῖν βέβλαπται ἀνὰ πᾶν ἔτος λελύκασιν οἱ πολέμιοι τὴν γῆν ὑμῶν ὦ Ἕλληνες ἀλλ᾽ οὐ μέλλετε ἀπολείψειν τὴν Ἑλλάδα τῇ αὐτῇ νυκτὶ παρὰ τοὺς νόμους ἤγαγον τὰ ἑαυτῶν τέκνα ἐκ τῶν οἰκιῶν καὶ τοῖς ἵπποις ἔφυγον κατὰ τὸν ποταμόν";
     const misses=text.split(" ").filter(word=>!lookupDictionaryWord(index,word).length);

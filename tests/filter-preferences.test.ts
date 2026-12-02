@@ -19,6 +19,14 @@ describe("study filter preferences", () => {
     expect([...loadGreekFilterSelection(["lesson1-uppercase"], storage)]).toEqual([]);
   });
 
+  it("migrates old Lesson 23 number-based groups to all three gender cards in that family", () => {
+    const storage=memoryStorage();
+    const allowed=["lesson23-relative-pronoun-masculine","lesson23-relative-pronoun-feminine","lesson23-relative-pronoun-neuter","lesson23-pas-masculine","lesson23-pas-feminine","lesson23-pas-neuter"];
+    saveGreekFilterSelection(new Set(["lesson23-relative-pronoun-singular","lesson23-relative-pronoun-plural","lesson23-pas-plural"]),storage);
+    expect([...loadGreekFilterSelection([],storage,allowed)].sort()).toEqual([...allowed].sort());
+    saveGreekFilterSelection(new Set([allowed[1]]),storage);
+    expect([...loadGreekFilterSelection([],storage,allowed)]).toEqual([allowed[1]]);
+  });
   it("can restore optional Greek groups without enabling them by default", () => {
     const storage = memoryStorage();
     expect([...loadGreekFilterSelection(["lesson3-vocabulary"], storage, ["lesson3-vocabulary", "nt-vocab-1000-plus"])]).toEqual(["lesson3-vocabulary"]);

@@ -1,179 +1,239 @@
 [
   {
-    "id": "lesson23-chart-relative-pronoun-singular",
-    "category": "Relative Pronoun Forms — Singular",
-    "prompt": "ὅς, ἥ, ὅ — Relative Pronoun Forms — Singular",
+    "id": "lesson23-chart-relative-pronoun-masculine",
+    "category": "Relative Pronoun Forms — Masculine",
+    "prompt": "ὅς, ἥ, ὅ — Relative Pronoun Forms — Masculine",
     "source_ref": "Groton, From Alpha to Omega (4th ed.), Lesson 23, §140, p. 145–146; independently reconstructed; verify against print",
     "columns": [
-      "Masculine",
-      "Feminine",
-      "Neuter"
+      "Singular",
+      "Plural"
     ],
     "rows": [
       {
         "label": "Nominative",
         "cells": [
           "ὅς",
-          "ἥ",
-          "ὅ"
+          "οἵ"
         ]
       },
       {
         "label": "Genitive",
         "cells": [
           "οὗ",
-          "ἧς",
-          "οὗ"
-        ]
-      },
-      {
-        "label": "Dative",
-        "cells": [
-          "ᾧ",
-          "ᾗ",
-          "ᾧ"
-        ]
-      },
-      {
-        "label": "Accusative",
-        "cells": [
-          "ὅν",
-          "ἥν",
-          "ὅ"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "lesson23-chart-relative-pronoun-plural",
-    "category": "Relative Pronoun Forms — Plural",
-    "prompt": "ὅς, ἥ, ὅ — Relative Pronoun Forms — Plural",
-    "source_ref": "Groton, From Alpha to Omega (4th ed.), Lesson 23, §140, p. 145–146; independently reconstructed; verify against print",
-    "columns": [
-      "Masculine",
-      "Feminine",
-      "Neuter"
-    ],
-    "rows": [
-      {
-        "label": "Nominative",
-        "cells": [
-          "οἵ",
-          "αἵ",
-          "ἅ"
-        ]
-      },
-      {
-        "label": "Genitive",
-        "cells": [
-          "ὧν",
-          "ὧν",
           "ὧν"
         ]
       },
       {
         "label": "Dative",
         "cells": [
-          "οἷς",
-          "αἷς",
+          "ᾧ",
           "οἷς"
         ]
       },
       {
         "label": "Accusative",
         "cells": [
-          "οὕς",
-          "ἅς",
+          "ὅν",
+          "οὕς"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lesson23-chart-relative-pronoun-feminine",
+    "category": "Relative Pronoun Forms — Feminine",
+    "prompt": "ὅς, ἥ, ὅ — Relative Pronoun Forms — Feminine",
+    "source_ref": "Groton, From Alpha to Omega (4th ed.), Lesson 23, §140, p. 145–146; independently reconstructed; verify against print",
+    "columns": [
+      "Singular",
+      "Plural"
+    ],
+    "rows": [
+      {
+        "label": "Nominative",
+        "cells": [
+          "ἥ",
+          "αἵ"
+        ]
+      },
+      {
+        "label": "Genitive",
+        "cells": [
+          "ἧς",
+          "ὧν"
+        ]
+      },
+      {
+        "label": "Dative",
+        "cells": [
+          "ᾗ",
+          "αἷς"
+        ]
+      },
+      {
+        "label": "Accusative",
+        "cells": [
+          "ἥν",
+          "ἅς"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lesson23-chart-relative-pronoun-neuter",
+    "category": "Relative Pronoun Forms — Neuter",
+    "prompt": "ὅς, ἥ, ὅ — Relative Pronoun Forms — Neuter",
+    "source_ref": "Groton, From Alpha to Omega (4th ed.), Lesson 23, §140, p. 145–146; independently reconstructed; verify against print",
+    "columns": [
+      "Singular",
+      "Plural"
+    ],
+    "rows": [
+      {
+        "label": "Nominative",
+        "cells": [
+          "ὅ",
+          "ἅ"
+        ]
+      },
+      {
+        "label": "Genitive",
+        "cells": [
+          "οὗ",
+          "ὧν"
+        ]
+      },
+      {
+        "label": "Dative",
+        "cells": [
+          "ᾧ",
+          "οἷς"
+        ]
+      },
+      {
+        "label": "Accusative",
+        "cells": [
+          "ὅ",
           "ἅ"
         ]
       }
     ]
   },
   {
-    "id": "lesson23-chart-pas-singular",
-    "category": "πᾶς Forms — Singular",
-    "prompt": "πᾶς, πᾶσα, πᾶν — πᾶς Forms — Singular",
+    "id": "lesson23-chart-pas-masculine",
+    "category": "πᾶς Forms — Masculine",
+    "prompt": "πᾶς, πᾶσα, πᾶν — πᾶς Forms — Masculine",
     "source_ref": "Groton, From Alpha to Omega (4th ed.), Lesson 23, §141, p. 147; independently reconstructed; verify against print",
     "columns": [
-      "Masculine",
-      "Feminine",
-      "Neuter"
+      "Singular",
+      "Plural"
     ],
     "rows": [
       {
         "label": "Nominative",
         "cells": [
           "πᾶς",
-          "πᾶσα",
-          "πᾶν"
+          "πάντες"
         ]
       },
       {
         "label": "Genitive",
         "cells": [
           "παντός",
-          "πάσης",
-          "παντός"
-        ]
-      },
-      {
-        "label": "Dative",
-        "cells": [
-          "παντί",
-          "πάσῃ",
-          "παντί"
-        ]
-      },
-      {
-        "label": "Accusative",
-        "cells": [
-          "πάντα",
-          "πᾶσαν",
-          "πᾶν"
-        ]
-      }
-    ]
-  },
-  {
-    "id": "lesson23-chart-pas-plural",
-    "category": "πᾶς Forms — Plural",
-    "prompt": "πᾶς, πᾶσα, πᾶν — πᾶς Forms — Plural",
-    "source_ref": "Groton, From Alpha to Omega (4th ed.), Lesson 23, §141, p. 147; independently reconstructed; verify against print",
-    "columns": [
-      "Masculine",
-      "Feminine",
-      "Neuter"
-    ],
-    "rows": [
-      {
-        "label": "Nominative",
-        "cells": [
-          "πάντες",
-          "πᾶσαι",
-          "πάντα"
-        ]
-      },
-      {
-        "label": "Genitive",
-        "cells": [
-          "πάντων",
-          "πασῶν",
           "πάντων"
         ]
       },
       {
         "label": "Dative",
         "cells": [
-          "πᾶσι(ν)",
-          "πάσαις",
+          "παντί",
           "πᾶσι(ν)"
         ]
       },
       {
         "label": "Accusative",
         "cells": [
-          "πάντας",
-          "πάσᾱς",
+          "πάντα",
+          "πάντας"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lesson23-chart-pas-feminine",
+    "category": "πᾶς Forms — Feminine",
+    "prompt": "πᾶς, πᾶσα, πᾶν — πᾶς Forms — Feminine",
+    "source_ref": "Groton, From Alpha to Omega (4th ed.), Lesson 23, §141, p. 147; independently reconstructed; verify against print",
+    "columns": [
+      "Singular",
+      "Plural"
+    ],
+    "rows": [
+      {
+        "label": "Nominative",
+        "cells": [
+          "πᾶσα",
+          "πᾶσαι"
+        ]
+      },
+      {
+        "label": "Genitive",
+        "cells": [
+          "πάσης",
+          "πασῶν"
+        ]
+      },
+      {
+        "label": "Dative",
+        "cells": [
+          "πάσῃ",
+          "πάσαις"
+        ]
+      },
+      {
+        "label": "Accusative",
+        "cells": [
+          "πᾶσαν",
+          "πάσᾱς"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "lesson23-chart-pas-neuter",
+    "category": "πᾶς Forms — Neuter",
+    "prompt": "πᾶς, πᾶσα, πᾶν — πᾶς Forms — Neuter",
+    "source_ref": "Groton, From Alpha to Omega (4th ed.), Lesson 23, §141, p. 147; independently reconstructed; verify against print",
+    "columns": [
+      "Singular",
+      "Plural"
+    ],
+    "rows": [
+      {
+        "label": "Nominative",
+        "cells": [
+          "πᾶν",
+          "πάντα"
+        ]
+      },
+      {
+        "label": "Genitive",
+        "cells": [
+          "παντός",
+          "πάντων"
+        ]
+      },
+      {
+        "label": "Dative",
+        "cells": [
+          "παντί",
+          "πᾶσι(ν)"
+        ]
+      },
+      {
+        "label": "Accusative",
+        "cells": [
+          "πᾶν",
           "πάντα"
         ]
       }

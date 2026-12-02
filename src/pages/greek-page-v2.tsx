@@ -187,10 +187,12 @@ const keys = {
   lesson24Chart9: "lesson24-eimi-present-participle-singular",
   lesson24Chart10: "lesson24-eimi-present-participle-plural",
   lesson23Vocabulary: "lesson23-vocabulary",
-  lesson23Chart1: "lesson23-relative-pronoun-singular",
-  lesson23Chart2: "lesson23-relative-pronoun-plural",
-  lesson23Chart3: "lesson23-pas-singular",
-  lesson23Chart4: "lesson23-pas-plural",
+  lesson23Chart1: "lesson23-relative-pronoun-masculine",
+  lesson23Chart2: "lesson23-relative-pronoun-feminine",
+  lesson23Chart3: "lesson23-relative-pronoun-neuter",
+  lesson23Chart4: "lesson23-pas-masculine",
+  lesson23Chart5: "lesson23-pas-feminine",
+  lesson23Chart6: "lesson23-pas-neuter",
   lesson22PerfectMiddlePassiveIndicative: "lesson22-perfect-middle-passive-indicative",
   lesson22PerfectMiddlePassiveInfinitive: "lesson22-perfect-middle-passive-infinitive",
   lesson22PluperfectMiddlePassiveIndicative: "lesson22-pluperfect-middle-passive-indicative",
@@ -379,10 +381,12 @@ const lesson21CategoryByKey = new Map<string, string>([
   [keys.lesson21InterrogativePronounPlural, "Interrogative & Indefinite Pronoun Forms — Plural"],
 ]);
 const lesson23CategoryByKey = new Map<string, string>([
-  [keys.lesson23Chart1, "Relative Pronoun Forms — Singular"],
-  [keys.lesson23Chart2, "Relative Pronoun Forms — Plural"],
-  [keys.lesson23Chart3, "πᾶς Forms — Singular"],
-  [keys.lesson23Chart4, "πᾶς Forms — Plural"],
+  [keys.lesson23Chart1, "Relative Pronoun Forms — Masculine"],
+  [keys.lesson23Chart2, "Relative Pronoun Forms — Feminine"],
+  [keys.lesson23Chart3, "Relative Pronoun Forms — Neuter"],
+  [keys.lesson23Chart4, "πᾶς Forms — Masculine"],
+  [keys.lesson23Chart5, "πᾶς Forms — Feminine"],
+  [keys.lesson23Chart6, "πᾶς Forms — Neuter"],
 ]);
 const lesson24CategoryByKey = new Map<string, string>([
   [keys.lesson24Chart1, "Present / Second Aorist Active Participle Endings — Singular"],
@@ -422,7 +426,7 @@ const lessonConfigs: LessonConfig[] = [
   { lesson: 20, vocabularyKey: keys.lesson20Vocabulary, vocabularyDeck: "lesson20Vocabulary", grammarDeck: "lesson20Grammar", endingKeys: [keys.lesson20PerfectActiveIndicative, keys.lesson20PerfectActiveInfinitive, keys.lesson20PluperfectActiveIndicative], categoryByKey: lesson20CategoryByKey },
   { lesson: 21, vocabularyKey: keys.lesson21Vocabulary, vocabularyDeck: "lesson21Vocabulary", grammarDeck: "lesson21Grammar", endingKeys: [keys.lesson21InterrogativePronoun, keys.lesson21InterrogativePronounPlural], categoryByKey: lesson21CategoryByKey },
   { lesson: 22, vocabularyKey: keys.lesson22Vocabulary, vocabularyDeck: "lesson22Vocabulary", grammarDeck: "lesson22Grammar", endingKeys: [keys.lesson22PerfectMiddlePassiveIndicative, keys.lesson22PerfectMiddlePassiveInfinitive, keys.lesson22PluperfectMiddlePassiveIndicative], categoryByKey: lesson22CategoryByKey },
-  { lesson: 23, vocabularyKey: keys.lesson23Vocabulary, vocabularyDeck: "lesson23Vocabulary", grammarDeck: "lesson23Grammar", endingKeys: [keys.lesson23Chart1, keys.lesson23Chart2, keys.lesson23Chart3, keys.lesson23Chart4], categoryByKey: lesson23CategoryByKey },
+  { lesson: 23, vocabularyKey: keys.lesson23Vocabulary, vocabularyDeck: "lesson23Vocabulary", grammarDeck: "lesson23Grammar", endingKeys: [keys.lesson23Chart1, keys.lesson23Chart2, keys.lesson23Chart3, keys.lesson23Chart4, keys.lesson23Chart5, keys.lesson23Chart6], categoryByKey: lesson23CategoryByKey },
   { lesson: 24, vocabularyKey: keys.lesson24Vocabulary, vocabularyDeck: "lesson24Vocabulary", grammarDeck: "lesson24Grammar", endingKeys: [keys.lesson24Chart1, keys.lesson24Chart2, keys.lesson24Chart3, keys.lesson24Chart4, keys.lesson24Chart5, keys.lesson24Chart6, keys.lesson24Chart7, keys.lesson24Chart8, keys.lesson24Chart9, keys.lesson24Chart10], categoryByKey: lesson24CategoryByKey },
 ];
 
@@ -827,7 +831,7 @@ export function GreekPage() {
             {contractionDeck.cards.map((card) => <FilterCheckbox key={card.id} label={`#${card.rank} · ${card.front}`} checked={exactCardSelected(contractionDeck, card)} onChange={(checked) => changeExactCard(contractionDeck, card, checked)} />)}
           </FilterDisclosure>}
 
-          {config.endingKeys.length > 0 && grammarDeck && <FilterDisclosure title={config.lesson === 19 ? "Endings & Pronoun Forms" : config.lesson === 21 ? "Pronoun Forms" : "Endings"} summary={`${endingState.selectedCount} of ${config.endingKeys.length} selected`} count={config.endingKeys.length} nested checked={endingState.checked} mixed={endingState.mixed} onCheckedChange={(checked) => changeGroups(config.endingKeys, checked)}>
+          {config.endingKeys.length > 0 && grammarDeck && <FilterDisclosure title={config.lesson === 19 ? "Endings & Pronoun Forms" : config.lesson === 21 ? "Pronoun Forms" : config.lesson === 23 ? "Relative Pronoun & πᾶς Forms" : "Endings"} summary={`${endingState.selectedCount} of ${config.endingKeys.length} selected`} count={config.endingKeys.length} nested checked={endingState.checked} mixed={endingState.mixed} onCheckedChange={(checked) => changeGroups(config.endingKeys, checked)}>
             {config.endingKeys.map((key) => {
               const category = config.categoryByKey.get(key)!;
               const count = grammarDeck.cards.filter((card) => card.category === category).length;

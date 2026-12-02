@@ -50,7 +50,13 @@ function storeOptionalSelection(selection: OptionalSelection | undefined) {
 
 // Preserve a selection of either former pronoun card when combining the pair.
 export function migrateGreekPronounSelection(keys: readonly string[]) {
-  return [...new Set(keys.map(key => key === "lesson21-indefinite-pronoun" ? "lesson21-interrogative-pronoun" : key === "lesson21-indefinite-pronoun-plural" ? "lesson21-interrogative-pronoun-plural" : key))];
+  return [...new Set(keys.flatMap(key => {
+    if (key === "lesson21-indefinite-pronoun") return ["lesson21-interrogative-pronoun"];
+    if (key === "lesson21-indefinite-pronoun-plural") return ["lesson21-interrogative-pronoun-plural"];
+    const oldLesson23 = key.match(/^lesson23-(relative-pronoun|pas)-(singular|plural)$/u);
+    if (oldLesson23) return ["masculine","feminine","neuter"].map(gender => `lesson23-${oldLesson23[1]}-${gender}`);
+    return [key];
+  }))];
 }
 
 export function loadGreekFilterSelection(defaultKeys: readonly string[], storage?: StorageLike | null, allowedKeys: readonly string[] = defaultKeys) {

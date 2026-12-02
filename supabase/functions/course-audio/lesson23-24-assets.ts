@@ -88,8 +88,8 @@ export const lesson23And24VocabularyAudio: Readonly<Record<string, { label: stri
 };
 const charts = [
   {
-    "id": "lesson23-chart-relative-pronoun-singular",
-    "label": "Relative Pronoun Forms — Singular",
+    "id": "lesson23-chart-relative-pronoun-masculine",
+    "label": "Relative Pronoun Forms — Masculine",
     "columns": [
       [
         "ὅς",
@@ -98,34 +98,40 @@ const charts = [
         "ὅν"
       ],
       [
+        "οἵ",
+        "ὧν",
+        "οἷς",
+        "οὕς"
+      ]
+    ]
+  },
+  {
+    "id": "lesson23-chart-relative-pronoun-feminine",
+    "label": "Relative Pronoun Forms — Feminine",
+    "columns": [
+      [
         "ἥ",
         "ἧς",
         "ᾗ",
         "ἥν"
       ],
       [
-        "ὅ",
-        "οὗ",
-        "ᾧ",
-        "ὅ"
-      ]
-    ]
-  },
-  {
-    "id": "lesson23-chart-relative-pronoun-plural",
-    "label": "Relative Pronoun Forms — Plural",
-    "columns": [
-      [
-        "οἵ",
-        "ὧν",
-        "οἷς",
-        "οὕς"
-      ],
-      [
         "αἵ",
         "ὧν",
         "αἷς",
         "ἅς"
+      ]
+    ]
+  },
+  {
+    "id": "lesson23-chart-relative-pronoun-neuter",
+    "label": "Relative Pronoun Forms — Neuter",
+    "columns": [
+      [
+        "ὅ",
+        "οὗ",
+        "ᾧ",
+        "ὅ"
       ],
       [
         "ἅ",
@@ -136,8 +142,8 @@ const charts = [
     ]
   },
   {
-    "id": "lesson23-chart-pas-singular",
-    "label": "πᾶς Forms — Singular",
+    "id": "lesson23-chart-pas-masculine",
+    "label": "πᾶς Forms — Masculine",
     "columns": [
       [
         "πᾶς",
@@ -146,34 +152,40 @@ const charts = [
         "πάντα"
       ],
       [
+        "πάντες",
+        "πάντων",
+        "πᾶσιν",
+        "πάντας"
+      ]
+    ]
+  },
+  {
+    "id": "lesson23-chart-pas-feminine",
+    "label": "πᾶς Forms — Feminine",
+    "columns": [
+      [
         "πᾶσα",
         "πάσης",
         "πάσῃ",
         "πᾶσαν"
       ],
       [
-        "πᾶν",
-        "παντός",
-        "παντί",
-        "πᾶν"
-      ]
-    ]
-  },
-  {
-    "id": "lesson23-chart-pas-plural",
-    "label": "πᾶς Forms — Plural",
-    "columns": [
-      [
-        "πάντες",
-        "πάντων",
-        "πᾶσιν",
-        "πάντας"
-      ],
-      [
         "πᾶσαι",
         "πασῶν",
         "πάσαις",
         "πάσᾱς"
+      ]
+    ]
+  },
+  {
+    "id": "lesson23-chart-pas-neuter",
+    "label": "πᾶς Forms — Neuter",
+    "columns": [
+      [
+        "πᾶν",
+        "παντός",
+        "παντί",
+        "πᾶν"
       ],
       [
         "πάντα",
