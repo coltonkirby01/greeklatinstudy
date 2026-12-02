@@ -120,6 +120,53 @@ who, which, that;`);
     expect(matches[0].definition).toContain("what?");
     expect(slowSignal?.aborted).toBe(true);
   });
+  it("parses actual Whitaker-style anonymous personal pronoun headers", () => {
+    const matches = parser.toMatches(`t.e                  PRON   5 2 ABL S C
+t.e                  PRON   5 2 ACC S C
+ [XXXAX]
+you (sing.);`);
+    expect(matches).toHaveLength(1);
+    expect(matches[0].headword).toBe("te");
+    expect(matches[0].whitaker?.partOfSpeech).toBe("pronoun");
+    expect(matches[0].whitaker?.code).toBe("XXXAX");
+    expect(matches[0].morphology).toContain("pronoun · ablative · singular · common gender");
+    expect(matches[0].morphology).toContain("pronoun · accusative · singular · common gender");
+  });
+  it("recovers te after the direct short-word lookup is unavailable and rejects companion meanings", async () => {
+    const calls:string[]=[];
+    vi.stubGlobal("fetch",async (url:string)=>{
+      calls.push(String(url));
+      if(String(url).endsWith("/te")) return reply("",404);
+      if(String(url).endsWith("/temio")) return reply(page(`mi.o                 V      1 1 PRES ACTIVE IND 1 S
+mio, miare, miavi, miatus  V (1st) [XXXDX]
+companion gloss;
+t.e                  PRON   5 2 ABL S C
+t.e                  PRON   5 2 ACC S C
+ [XXXAX]
+you (sing.);`));
+      return reply(page(""));
+    });
+    const matches=await parser.fetchLatinWords("te");
+    expect(calls.some(url=>url.endsWith("/temio"))).toBe(true);
+    expect(matches).toHaveLength(1);
+    expect(matches[0].headword).toBe("te");
+    expect(matches[0].morphology).toHaveLength(2);
+    expect(matches[0].definition).not.toContain("companion");
+  });
+  it("recognizes other code-only personal pronoun entries and all cases",()=>{
+    for(const [surface,code] of [["m.e","1"],["s.e","3"]]){
+      const matches=parser.toMatches(`${surface}   PRON   5 ${code} ACC S C
+${surface}   PRON   5 ${code} ABL S C
+ [XXXAX]
+source gloss;`);
+      expect(matches).toHaveLength(1);
+      expect(matches[0].morphology).toHaveLength(2);
+    }
+    const matches=parser.toMatches(`ego                  PRON   5 1 NOM S C
+ [XXXAX]
+I, me;`);
+    expect(matches[0].whitaker?.partOfSpeech).toBe("pronoun");
+  });
   it("retries se without manufacturing a definition when no Whitaker output is supplied", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", async (url: string) => {

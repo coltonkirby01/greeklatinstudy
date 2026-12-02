@@ -229,7 +229,7 @@ function containsWordsOutput(text: string) {
 
 function extractWordsOutput(html: string) {
   const preBlocks = [...html.matchAll(/<pre\b[^>]*>([\s\S]*?)<\/pre>/gi)]
-    .map((match) => decodeHtml(match[1].replace(/<[^>]+>/g, "")))
+    .map((match) => decodeHtml(match[1].replace(/<br\s*\/?\s*>/gi, "\n").replace(/<[^>]+>/g, "")))
     .map((text) => text.trim())
     .filter(Boolean);
   const resultBlocks = preBlocks.filter(containsWordsOutput);
@@ -293,6 +293,26 @@ function parseGroups(text: string) {
     const trimmed = line.trim();
     if (!trimmed || /^MORE\b/i.test(trimmed) || /^Unexpected exception in PAUSE\b/i.test(trimmed) || /^\*$/.test(trimmed)) continue;
 
+    // Personal pronouns and other unique entries sometimes have ONLY a
+    // dictionary code, e.g. t.e PRON ... followed by [XXXAX]. The online
+    // source deliberately omits a dictionary headword. Use the actual
+    // analyzed surface as the display label, not an invented dictionary entry.
+    const codeOnly = trimmed.match(/^\[([A-Z0-9]{5})\](?:\s+.*)?$/u);
+    if (codeOnly && pendingAnalyses.length) {
+      const first = pendingAnalyses.find(line => analysisParts(line));
+      const analysis = first ? analysisParts(first) : null;
+      const surface = first?.trim().match(/^\S+/)?.[0];
+      if (analysis && surface) {
+        if (current) finish();
+        current = {
+          analyses: pendingAnalyses, headword: normalizeLatin(surface),
+          definitions: [], modifier: false, pos: analysis.pos,
+          dictionaryDetails: "", code: codeOnly[1], rawEntry: trimmed,
+        };
+        pendingAnalyses = [];
+        continue;
+      }
+    }
     const headword = headwordParts(line);
     if (headword) {
       if (current) finish();
@@ -448,6 +468,13 @@ async function fetchLatinWordsPage(query: string, timeoutMs = 6500, cancelSignal
   }
 }
 
+// Common personal-pronoun forms are also susceptible to omitted headers and
+// short-word restrictions. These are recovery triggers, not dictionary entries.
+const personalPronounSurfaces = new Set(["ego","mei","mihi","me","tu","tui","tibi","te","sui","sibi","se","nos","nostri","nostrum","nobis","vos","vestri","vestrum","vobis"]);
+// This compound is independently verified on latin-words.com: its output
+// includes both exact t.e PRON cases and an unrelated companion verb.
+const verifiedRecovery: Record<string,string> = {te:"temio"};
+
 // Inflected surfaces of the relative pronoun; these are triggers to seek
 // missing source evidence, not a dictionary or synthesized morphological data.
 const relativePronounSurfaces = new Set(["qui","quae","que","quod","cuius","cujus","cui","quem","quam","quo","qua","quorum","quarum","quibus","quos","quas","quis"]);
@@ -461,6 +488,12 @@ function hasRelativePronoun(matches: LookupMatch[]) {
 }
 
 function lookupComplete(word: string, matches: LookupMatch[]) {
+  if (personalPronounSurfaces.has(word)) {
+    const forms = matches.filter(m => m.whitaker?.partOfSpeech === "pronoun").flatMap(m => m.morphology ?? []);
+    if (["te","me","se"].includes(word)) return forms.some(form=>form.includes("accusative · singular")) && forms.some(form=>form.includes("ablative · singular")) ||
+      (word === "se" && forms.some(form=>form.includes("accusative")) && forms.some(form=>form.includes("ablative")));
+    return forms.length > 0;
+  }
   if (!relativePronounSurfaces.has(word)) return true;
   if (!hasRelativePronoun(matches)) return false;
   if (word !== "quod") return true;
@@ -493,7 +526,7 @@ export async function fetchLatinWords(word: string): Promise<LookupMatch[]> {
   const directMatches = toMatches(direct.output);
   const missingRelative = !lookupComplete(word, directMatches);
   if (directMatches.length && !missingRelative) return directMatches;
-  if (missingRelative && !direct.explicitNotFound) {
+  if (missingRelative && (!direct.explicitNotFound || personalPronounSurfaces.has(word))) {
     const remaining = deadline - Date.now();
     if (remaining > 0) {
       // A conjunction-only direct result is not sufficient for quod/quam.
@@ -503,12 +536,12 @@ export async function fetchLatinWords(word: string): Promise<LookupMatch[]> {
         const page = await fetchLatinWordsPage(combined, Math.min(2800, remaining));
         return toMatches(page.output, word);
       };
-      const results = await Promise.allSettled([recover(`quam${word}`), recover(`${word}sanguine`)]);
+      const results = await Promise.allSettled([recover(verifiedRecovery[word] ?? `quam${word}`), recover(`${word}sanguine`)]);
       const merged = combineLookupMatches(directMatches, ...results.flatMap(result => result.status === "fulfilled" ? [result.value] : []));
       if (merged.length) return merged;
     }
     if (directMatches.length) return directMatches;
-    if (/(?:no words found|no matches found|unknown latin word)/i.test(direct.pageText)) return [];
+    if (!personalPronounSurfaces.has(word) && /(?:no words found|no matches found|unknown latin word)/i.test(direct.pageText)) return [];
     throw new Error("Whitaker's Words returned no usable analysis for this form. Its online results may be incomplete.");
   }
   // The source sometimes returns an empty result for short valid words.

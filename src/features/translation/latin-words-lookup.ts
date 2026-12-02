@@ -6,7 +6,7 @@ type ProxyPayload = {
   complete?: boolean;
 };
 
-const CACHE_PREFIX = "translation-helper-latin-words-v6:";
+const CACHE_PREFIX = "translation-helper-latin-words-v7:";
 const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MEMORY_LIMIT = 512;
 const STORAGE_LIMIT = 384;
@@ -178,7 +178,7 @@ export async function lookupLatinWords(surface: string): Promise<DictionaryMatch
     const supabaseApiKey = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined)
       ?? (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined);
     if (!supabaseUrl || !supabaseApiKey) throw new Error("The Whitaker's Words lookup service is not configured.");
-    const payload = await fetchJson(`${supabaseUrl}/functions/v1/latin-lookup?word=${encodeURIComponent(word)}&v=6`, supabaseApiKey);
+    const payload = await fetchJson(`${supabaseUrl}/functions/v1/latin-lookup?word=${encodeURIComponent(word)}&v=7`, supabaseApiKey);
     if (!payload || typeof payload !== "object") throw new Error("Whitaker's Words returned an invalid response.");
     const proxy = payload as ProxyPayload;
     if (typeof proxy.error === "string") throw new Error(proxy.error);
