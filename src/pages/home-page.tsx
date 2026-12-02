@@ -1,4 +1,4 @@
-import { ArrowRight, Cloud, ExternalLink, Repeat2 } from "lucide-react";
+import { ArrowRight, Cloud, ExternalLink, Repeat2, Headphones } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { homeCourses, type CourseId } from "../config/site";
@@ -44,6 +44,11 @@ export function HomePage() {
     </section>
     <section className="course-grid">
       {homeCourses.map((course) => <Course key={course.id} {...course} visual={courseVisuals[course.visual]} />)}
+    </section>
+    <section className="sign-in-callout panel-surface">
+      <div className="callout-icon"><Headphones /></div>
+      <div><h2>Immersive Reader</h2><p>Listen to an English translation while following synchronized Latin or Greek text, with optional compact grammatical analysis.</p></div>
+      <Link className="button-link primary-button" to="/immersive-reader" onPointerEnter={() => preloadRoute("/immersive-reader")}>Open reader</Link>
     </section>
     <HowSiteWorks />
     <section className="sign-in-callout panel-surface">

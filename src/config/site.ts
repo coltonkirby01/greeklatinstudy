@@ -15,6 +15,7 @@ export const primaryNavLinks = [
   { label: "Greek", href: "/greek" },
   { label: "Latin", href: "/latin" },
   { label: "Translation Helper", href: "/translation-helper" },
+  { label: "Immersive Reader", href: "/immersive-reader" },
   { label: "Stats", href: "/stats" },
 ] as const;
 

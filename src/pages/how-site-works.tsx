@@ -30,6 +30,10 @@ export function HowSiteWorks() {
         <p className="site-guide-intro">The study apps keep long-term memory for each card while also showing live progress for the page visit you are currently studying. The sections below explain the parts that materially affect what you see and how cards are chosen.</p>
 
         <details className="site-guide-section">
+          <summary>Immersive Reader</summary>
+          <div><p>Follow the original Greek or Latin text while your browser narrates a prepared English translation. Highlights follow actual speech events, including phrases whose original words are nonadjacent. Select a phrase or word for contextual parsing; turn off the parsing or English text for a more immersive session. Pause stops the current cue and Play restarts that cue. Voice availability and naturalness depend on your device; no course-audio credits are used.</p><p>The initial library contains prepared examples. Import a bilingual, aligned JSON passage using the provided format and preparation prompt. Imported passages and reading positions are stored in this browser, not your cloud account. The reader does not yet automatically translate arbitrary pasted source text.</p></div>
+        </details>
+        <details className="site-guide-section">
           <summary>Adaptive, Sequential, and Shuffle study</summary>
           <div>
             <h3>Adaptive</h3>
