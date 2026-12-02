@@ -27,11 +27,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      # One-time lockfile regeneration using the runner's npm registry access.
-      - name: Resolve patched React Router release
-        run: |
-          npm install --package-lock-only --ignore-scripts --save-exact react-router-dom@7.18.7
-          node -e 'const l=require("./package-lock.json"); console.log("ROUTER_LOCK:"+JSON.stringify({root:l.packages[""],router:l.packages["node_modules/react-router"],dom:l.packages["node_modules/react-router-dom"]}));'
       - run: npm ci
       - name: Audit high-severity dependencies
         run: npm audit --audit-level=high

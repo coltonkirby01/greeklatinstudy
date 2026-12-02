@@ -45,7 +45,7 @@ export function HomePage() {
     <section className="course-grid">
       {homeCourses.map((course) => <Course key={course.id} {...course} visual={courseVisuals[course.visual]} />)}
     </section>
-    <section className="sign-in-callout panel-surface">
+    <section className="immersive-home-callout panel-surface sign-in-callout">
       <div className="callout-icon"><Headphones /></div>
       <div><h2>Immersive Reader</h2><p>Listen to an English translation while following synchronized Latin or Greek text, with optional compact grammatical analysis.</p></div>
       <Link className="button-link primary-button" to="/immersive-reader" onPointerEnter={() => preloadRoute("/immersive-reader")}>Open reader</Link>
