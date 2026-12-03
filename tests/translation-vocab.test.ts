@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { DictionaryMatch } from "../src/features/translation/dictionary-sources";
 import { comparisonPreview, definitionPreview, grammaticalPreview } from "../src/features/translation/translation-vocab-saver";
 import { latinInflectionClass } from "../src/features/translation/latin-grammar-display";
-import { latinGrammaticalPreview } from "../src/features/translation/latin-morphology-preview";
+import { latinGrammaticalPreview, latinSurfacePartOfSpeech } from "../src/features/translation/latin-morphology-preview";
 import { distinctDictionaryChoices, translationVocabDeck, type TranslationVocabEntry } from "../src/features/translation/translation-vocab-model";
 
 describe("Translation Helper vocabulary", () => {
@@ -246,5 +246,25 @@ describe("Translation Helper vocabulary", () => {
     expect(migration).toContain("users update their own translation vocab");
     expect(migration).toContain("users delete their own translation vocab");
     expect(privacy).toContain("Translation Helper vocabulary");
+  });
+});
+
+describe("Whitaker verbal surface previews",()=>{
+  it("shows present participles under a verb dictionary headword (dicentem)",()=>{
+    const morphology=["participle · accusative · singular · common gender · present · active"];
+    expect(latinGrammaticalPreview(morphology,"verb")).toBe("Pres Act Acc S M/F");
+    expect(latinSurfacePartOfSpeech(morphology,"verb")).toBe("participle");
+    expect(latinInflectionClass({whitaker:{partOfSpeech:"verb",rawAnalyses:["dic.entem            VPAR   3 1 ACC S C PRES ACTIVE PPL"]}})).toEqual({label:"Conjugation",value:"3rd conjugation"});
+  });
+  it("shows separate perfect passive participle analyses (consulta)",()=>{
+    const morphology=["participle · nominative · singular · feminine · perfect · passive","participle · vocative · singular · feminine · perfect · passive","participle · ablative · singular · feminine · perfect · passive","participle · nominative · plural · neuter · perfect · passive","participle · vocative · plural · neuter · perfect · passive","participle · accusative · plural · neuter · perfect · passive"];
+    expect(latinGrammaticalPreview(morphology,"verb")).toBe("Perf Pass Nom S F / Perf Pass Voc S F / Perf Pass Abl S F / +3 more");
+    expect(latinSurfacePartOfSpeech(morphology,"verb")).toBe("participle");
+  });
+  it("shows future active and future passive participles and keeps mixed verb forms distinct",()=>{
+    const morphology=["participle · accusative · singular · masculine · future · active","participle · dative · plural · neuter · future · passive","verb · future · active · indicative · third person · singular"];
+    expect(latinGrammaticalPreview(morphology,"verb")).toBe("Fut Act Acc S M / Fut Pass Dat P N / Fut 3S Act Ind");
+    expect(latinSurfacePartOfSpeech(morphology,"verb")).toBe("verb / participle");
+    expect(latinSurfacePartOfSpeech(["noun · nominative · singular · masculine"],"noun")).toBe("noun");
   });
 });

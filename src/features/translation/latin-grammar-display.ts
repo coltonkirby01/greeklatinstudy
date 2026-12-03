@@ -35,7 +35,7 @@ export function latinInflectionClass(match: Pick<DictionaryMatch, "whitaker">): 
   const numbers = new Set<number>();
   for (const line of metadata?.rawAnalyses ?? []) {
     const parsed = line.match(/\s{2,}(N|V|SUPINE|VPAR)\s+([1-5])\s+[0-9]+\b/u);
-    if (parsed?.[1] === sourcePos) numbers.add(Number(parsed[2]));
+    if (parsed && (parsed[1] === sourcePos || (sourcePos === "V" && ["VPAR", "SUPINE"].includes(parsed[1])))) numbers.add(Number(parsed[2]));
   }
   if (!numbers.size) return null;
   return {

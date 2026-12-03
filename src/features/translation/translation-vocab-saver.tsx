@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { DictionaryMatch, TranslationHelperLanguage } from "./dictionary-sources";
 import { latinInflectionClass } from "./latin-grammar-display";
-import { latinGrammaticalPreview } from "./latin-morphology-preview";
+import { latinGrammaticalPreview, latinSurfacePartOfSpeech } from "./latin-morphology-preview";
 import { greekGrammaticalPreview, greekInflectionClass, greekPartOfSpeech } from "./greek-grammar-display";
 import { deleteTranslationVocabEntry, listTranslationVocabEntries, saveTranslationVocabEntry } from "./translation-vocab-repository";
 import { dictionaryChoiceKey, distinctDictionaryChoices, vocabEntryKey, type TranslationVocabEntry } from "./translation-vocab-model";
@@ -42,7 +42,7 @@ const genderLabels = ["masculine", "feminine", "neuter", "common gender", "gende
 function displayPartOfSpeech(partOfSpeech?: string) {
   const trimmed = partOfSpeech?.trim();
   if (!trimmed) return null;
-  return partOfSpeechLabels[trimmed.toLocaleLowerCase()] ?? `${trimmed.charAt(0).toLocaleUpperCase()}${trimmed.slice(1)}`;
+  return trimmed.split(/\s*\/\s*/u).map(label=>partOfSpeechLabels[label.toLocaleLowerCase()] ?? `${label.charAt(0).toLocaleUpperCase()}${label.slice(1)}`).join(" / ");
 }
 
 function titleCase(value: string) {
@@ -186,7 +186,7 @@ export function TranslationVocabSaver({ language, surfaceWord, matches, user }: 
       const key = dictionaryChoiceKey(choice);
       const saved = entryByKey.has(key);
       const whitaker = choice.whitaker;
-      const pos = language === "latin" ? whitaker?.partOfSpeech : greekPartOfSpeech(choice);
+      const pos = language === "latin" ? latinSurfacePartOfSpeech(choice.morphology, whitaker?.partOfSpeech) : greekPartOfSpeech(choice);
       const partOfSpeechLabel = displayPartOfSpeech(pos);
       const grammarPreview = language === "latin"
         ? latinGrammaticalPreview(choice.morphology, whitaker?.partOfSpeech)
