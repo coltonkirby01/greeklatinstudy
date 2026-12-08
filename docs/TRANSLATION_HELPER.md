@@ -128,3 +128,6 @@ Whitaker's documented ego example and the indexed latin-words.com/word/latin/tem
 
 ### Latin participle previews
 Whitaker's VPAR analysis lines frequently sit under a V lexical entry (e.g. dicentem under dico). The compact preview accepts verbal surface analyses for a verb headword, retaining tense, voice, case, number and gender per participle analysis. The part-of-speech label describes the actual analyzed surface (Participle, or Verb / Participle for ambiguous forms); lexical verb metadata still supplies the conjugation. Source forms remain separate and unrelated noun/adjective readings are not combined. This is a client display correction and also applies to previously cached source analyses.
+
+### Keyboard reading navigation
+After selecting a word, Left/Right arrows select and look up the preceding/following word in passage order. Punctuation, whitespace and hard/soft line breaks do not interrupt navigation. Repeated spellings are tracked by individual token position. Navigation stops at passage boundaries, keeps the active word in view, and leaves text fields, other interactive controls, modified shortcuts and IME input alone. Both languages reuse the existing lookup and cache paths.
