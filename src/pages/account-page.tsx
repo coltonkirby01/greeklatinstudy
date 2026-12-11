@@ -1,5 +1,7 @@
-import { Cloud, KeyRound, LogOut, ShieldCheck } from "lucide-react";
+import { BarChart3, Cloud, KeyRound, LogOut, ShieldCheck } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { preloadRoute } from "../route-preload";
 import { useAuth } from "../features/auth/auth-context";
 import "./account-page.css";
 
@@ -46,7 +48,7 @@ export function AccountPage() {
     <div className="account-layout">
       <section className="account-identity panel-surface">
         <div className="account-avatar">{(auth.user.email?.[0] ?? "A").toUpperCase()}</div>
-        <div className="account-name-block"><p className="eyebrow">Signed-in learner</p><h1>{auth.user.email}</h1><p>Your study progress and sessions are synchronized to your private cloud account.</p></div>
+        <div className="account-name-block"><p className="eyebrow">Profile</p><h1>{auth.user.email}</h1><p>Your study progress and sessions are synchronized to your private cloud account.</p><StatsLink /></div>
         <span className="private-badge"><ShieldCheck /> Private progress</span>
       </section>
       {message && <div className="success-alert">{message}</div>}
@@ -74,5 +76,10 @@ export function AccountPage() {
 
   return <main className="page-shell account-page">
     <section className="signed-out-account panel-surface auth-panel"><div className="callout-icon"><KeyRound /></div><p className="eyebrow">Private cloud progress</p><h1>{auth.recoveryMode ? "Choose a new password" : view === "signup" ? "Create your study account" : view === "reset" ? "Reset your password" : "Continue your study anywhere"}</h1>{!auth.configured ? <div className="setup-note">Account screens are ready, but this deployment has not yet been connected to Supabase. Guest study works now.</div> : <>{message && <div className="success-alert">{message}</div>}{error && <div className="inline-alert">{error}</div>}<form className="auth-form" onSubmit={submit}>{!auth.recoveryMode && <label><span>Email</span><input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>}{(auth.recoveryMode || view !== "reset") && <label><span>{auth.recoveryMode ? "New password" : "Password"}</span><input type="password" minLength={8} required value={password} onChange={(event) => setPassword(event.target.value)} /></label>}<button className="primary-button form-submit" disabled={working}>{working ? "Working…" : auth.recoveryMode ? "Update password" : view === "signin" ? "Sign in" : view === "signup" ? "Create account" : "Send reset link"}</button></form>{!auth.recoveryMode && view !== "reset" && <button className="secondary-button google-button" type="button" onClick={() => void auth.signInWithGoogle().catch((reason) => setError(reason.message))}>Continue with Google</button>}<div className="auth-switches"><button type="button" onClick={() => setView(view === "signup" ? "signin" : "signup")}>{view === "signup" ? "Already have an account? Sign in" : "New here? Create an account"}</button><button type="button" onClick={() => setView(view === "reset" ? "signin" : "reset")}>{view === "reset" ? "Back to sign in" : "Forgot password?"}</button></div></>}</section>
+    <div className="guest-stats-link"><StatsLink guest /></div>
   </main>;
+}
+
+function StatsLink({ guest = false }: { guest?: boolean }) {
+  return <Link className="account-stats-link" to="/stats" onPointerEnter={() => preloadRoute("/stats")} onFocus={() => preloadRoute("/stats")}><BarChart3 aria-hidden="true" size={17} />{guest ? "View guest Stats" : "Stats"}</Link>;
 }

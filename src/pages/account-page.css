@@ -2,3 +2,6 @@
 .account-password-form { max-width: 36rem; margin-top: 1rem; }
 .account-password-form .form-submit { justify-self: start; }
 @media (max-width: 620px) { .account-methods { flex-direction: column; } }
+
+.account-stats-link { display: inline-flex; align-items: center; gap: .4rem; margin-top: .65rem; color: var(--burgundy); font-weight: 700; text-decoration: underline; text-underline-offset: .18em; }
+.guest-stats-link { text-align: center; margin-top: .75rem; }
