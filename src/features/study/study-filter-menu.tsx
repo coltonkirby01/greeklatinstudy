@@ -156,10 +156,18 @@ export function ExactCardSelection({ cards, isSelected, onCardChange, onCardsCha
   })}</>;
 }
 
-/** A selectable group always expands to its exact cards, even when it has only one. */
+/** Omit a redundant single-card heading; retain meaningful multi-card groups. */
+export function isRedundantCardGroup(title:string,cards:readonly Pick<StudyCard,"front">[]) {
+  const normalize=(value:string)=>value.normalize("NFC").trim().replace(/\s+/gu," ").toLowerCase().replace(/\bendings?\b/gu,"ending").replace(/\bforms?\b/gu,"form");
+  return cards.length===1 && normalize(title)===normalize(cards[0].front);
+}
 export function ExactCardGroup({title,cards,isSelected,onCardChange,onGroupChange,onCardsChange,labelForCard,chunkSize,nested=true}: {
   title:string; cards:readonly StudyCard[]; isSelected:(card:StudyCard)=>boolean; onCardChange:(card:StudyCard,checked:boolean)=>void; onGroupChange:(checked:boolean)=>void; onCardsChange?:(cards:readonly StudyCard[],checked:boolean)=>void; labelForCard?:(card:StudyCard,index:number)=>string; chunkSize?:number; nested?:boolean;
 }) {
+  if(isRedundantCardGroup(title,cards)) {
+    const card=cards[0];
+    return <FilterCheckbox label={labelForCard?.(card,0)??card.front} checked={isSelected(card)} nested={nested} onChange={checked=>onCardChange(card,checked)}/>;
+  }
   const selectedCount=cards.filter(isSelected).length;
   return <FilterDisclosure title={title} count={cards.length} summary={`${selectedCount} of ${cards.length} selected`} nested={nested} checked={cards.length>0&&selectedCount===cards.length} mixed={selectedCount>0&&selectedCount<cards.length} onCheckedChange={onGroupChange}>
     <ExactCardSelection cards={cards} isSelected={isSelected} onCardChange={onCardChange} onCardsChange={onCardsChange} labelForCard={labelForCard} chunkSize={chunkSize}/>
