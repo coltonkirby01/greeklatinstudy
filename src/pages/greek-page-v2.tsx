@@ -449,6 +449,7 @@ const lessonVocabularyKeys = lessonConfigs.map((config) => config.vocabularyKey)
 const newTestamentVocabularyKeys = NEW_TESTAMENT_FREQUENCY_GROUPS.map((group) => group.key);
 const allVocabularyKeys: string[] = [...lessonVocabularyKeys];
 const allEndingKeys = lessonConfigs.flatMap((config) => [...config.endingKeys]);
+const allGrammarRuleKeys = greekGrammarRuleLessons.map(greekGrammarRuleKey);
 const allContractionKeys = lessonConfigs.flatMap((config) => config.contractionKey ? [config.contractionKey] : []);
 const greekLessonKeys: string[] = [...lesson1Keys, ...lesson2Keys, ...lessonVocabularyKeys, ...allEndingKeys, ...allContractionKeys, keys.lesson6LetterChanges, keys.temporalAugments, ...greekGrammarRuleLessons.map(greekGrammarRuleKey)];
 const defaultKeys: string[] = [...greekLessonKeys];
@@ -798,6 +799,7 @@ export function GreekPage() {
   const newTestamentState = groupSelectionState(newTestamentVocabularyKeys);
   const selectedNewTestamentCount = decks?.newTestamentVocabulary.cards.filter((card) => exactCardSelected(decks.newTestamentVocabulary, card)).length ?? 0;
   const endingsState = groupSelectionState(allEndingKeys);
+  const grammarRulesState = groupSelectionState(allGrammarRuleKeys);
   const lesson1State = groupSelectionState(lesson1Keys);
   const alphabetState = groupSelectionState(alphabetKeys);
   const lesson2State = groupSelectionState(lesson2Keys);
@@ -843,6 +845,9 @@ export function GreekPage() {
         </FilterDisclosure>
         <FilterDisclosure title="All Endings" checked={endingsState.checked} mixed={endingsState.mixed} onCheckedChange={checked=>changeGroups(allEndingKeys,checked)}>
           {lessonConfigs.filter(config=>config.grammarDeck&&config.endingKeys.length).map(config=>{const sourceDeck=decks[config.grammarDeck!],state=groupSelectionState(config.endingKeys);return <FilterDisclosure key={config.lesson} title={`Lesson ${config.lesson}`} nested checked={state.checked} mixed={state.mixed} onCheckedChange={checked=>changeGroups(config.endingKeys,checked)}>{renderGrammarGroups(config,sourceDeck)}</FilterDisclosure>;})}
+        </FilterDisclosure>
+        <FilterDisclosure title="All Grammar Rules" count={decks.grammarRules.cards.length} checked={grammarRulesState.checked} mixed={grammarRulesState.mixed} onCheckedChange={checked=>changeGroups(allGrammarRuleKeys,checked)}>
+          {greekGrammarRuleLessons.map(lesson=>exactGroup(decks.grammarRules, `Lesson ${lesson}`, greekGrammarRuleKey(lesson), decks.grammarRules.cards.filter(card=>card.metadata?.lesson===lesson), card=>card.front))}
         </FilterDisclosure>
       </FilterSection>
 

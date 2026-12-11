@@ -21,5 +21,9 @@ describe("Greek I quiz grammar review", () => {
     expect(page).toContain('exactGroup(decks.grammarRules, "Grammar rules", ruleKey, ruleCards');
     expect(page).toContain("selected.has(greekGrammarRuleKey");
     expect(page).toContain('appendSaved("saved-quiz-grammar-rules"');
+    expect(page).toContain('title="All Grammar Rules"');
+    expect(page).toContain("changeGroups(allGrammarRuleKeys,checked)");
+    expect(page).toContain("groupSelectionState(allGrammarRuleKeys)");
+    expect(page).toContain('greekGrammarRuleLessons.map(lesson=>exactGroup(decks.grammarRules');
   });
 });
