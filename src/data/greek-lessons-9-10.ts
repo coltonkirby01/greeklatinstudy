@@ -28,6 +28,7 @@ type GreekTemporalAugmentSourceCard = {
   id: string;
   result: string;
   inputs: string[];
+  note?: string;
   source_ref: string;
 };
 
@@ -291,6 +292,7 @@ export function loadGreekLesson10GrammarDeck() {
       front: entry.result,
       back: entry.inputs.join("\n"),
       category: "Temporal Augments",
+      notes: entry.note,
       rank: deck.cards.length + index + 1,
       source: "From Alpha to Omega, Lesson 10",
       metadata: {

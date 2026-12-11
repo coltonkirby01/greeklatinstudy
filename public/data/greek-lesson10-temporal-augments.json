@@ -37,18 +37,20 @@
     "result": "ῃ",
     "inputs": [
       "αι",
-      "ει (sometimes remains ει)"
+      "ει"
     ],
-    "source_ref": "Groton 10.67"
+    "source_ref": "Groton 10.67",
+    "note": "ει sometimes remains ει."
   },
   {
     "id": "lesson10-temporal-augment-eta-upsilon",
     "result": "ηυ",
     "inputs": [
-      "αυ (sometimes remains αυ)",
-      "ευ (sometimes remains ευ)"
+      "αυ",
+      "ευ"
     ],
-    "source_ref": "Groton 10.67"
+    "source_ref": "Groton 10.67",
+    "note": "αυ and ευ sometimes remain unchanged."
   },
   {
     "id": "lesson10-temporal-augment-omega-iota",

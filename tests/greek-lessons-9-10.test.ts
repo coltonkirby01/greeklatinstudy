@@ -110,9 +110,9 @@ describe("Groton Lessons 9–10 expansion", () => {
   });
 
   it("adds seven result-to-source temporal augment cards to the existing Lesson 10 grammar deck", async () => {
-    const data = readJson<Array<{ id: string; result: string; inputs: string[]; source_ref: string }>>("public/data/greek-lesson10-temporal-augments.json");
+    const data = readJson<Array<{ id: string; result: string; inputs: string[]; note?: string; source_ref: string }>>("public/data/greek-lesson10-temporal-augments.json");
     expect(data.map(card => card.result)).toEqual(["η", "ῑ", "ῡ", "ω", "ῃ", "ηυ", "ῳ"]);
-    expect(data.map(card => card.inputs)).toEqual([["α", "ε"], ["ι"], ["υ"], ["ο"], ["αι", "ει (sometimes remains ει)"], ["αυ (sometimes remains αυ)", "ευ (sometimes remains ευ)"], ["οι"]]);
+    expect(data.map(card => card.inputs)).toEqual([["α", "ε"], ["ι"], ["υ"], ["ο"], ["αι", "ει"], ["αυ", "ευ"], ["οι"]]);
     expect(new Set(data.map(card => card.id)).size).toBe(7);
     expect(data.every(card => card.source_ref === "Groton 10.67")).toBe(true);
     vi.stubGlobal("fetch", async (url: string) => ({ ok: true, text: async () => fs.readFileSync("public/data/" + url.split("/").at(-1), "utf8") }));
@@ -122,6 +122,9 @@ describe("Groton Lessons 9–10 expansion", () => {
       const augments = deck.cards.filter(card => card.category === "Temporal Augments");
       expect(augments.map(card => card.front)).toEqual(data.map(card => card.result));
       expect(augments.map(card => card.back)).toEqual(data.map(card => card.inputs.join("\n")));
+      expect(augments.map(card => card.notes)).toEqual(data.map(card => card.note));
+      expect(augments.map(card => card.notes).filter(Boolean)).toEqual(["ει sometimes remains ει.", "αυ and ευ sometimes remain unchanged."]);
+      expect(augments.every(card => !card.back.includes("sometimes"))).toBe(true);
       expect(augments.every(card => card.metadata?.audioDisabled === true)).toBe(true);
       const activePage = fs.readFileSync("src/pages/greek-page-v2.tsx", "utf8");
       expect(activePage).toContain('endingKeys: [keys.imperfectActiveIndicativeEndings, keys.temporalAugments]');
