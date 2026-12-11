@@ -6,8 +6,9 @@ describe("Groton foundation breathing and accent cards", () => {
     const cards = JSON.parse(fs.readFileSync("public/data/greek-cards.json", "utf8")) as Array<{id:string; category:string; source_ref?:string; audio_disabled?:boolean}>;
     const breathings = cards.filter(card => card.category === "Breathings");
     const accents = cards.filter(card => card.id.startsWith("accent-rule-"));
-    expect(breathings).toHaveLength(7);
-    expect(accents).toHaveLength(14);
+    expect(breathings.map(card => card.id)).toEqual(["breathing-rough", "breathing-smooth", "breathing-initial-vowel"]);
+    expect(accents.map(card => card.id)).toEqual(["accent-rule-limit", "accent-rule-antepenult-short", "accent-rule-penult-circumflex", "accent-rule-grave-replacement"]);
+    expect(cards.filter(card => card.category === "Accent marks")).toHaveLength(7);
     expect(cards.filter(card => /^accent-[123]$/.test(card.id))).toHaveLength(3);
     expect(new Set(cards.map(card => card.id)).size).toBe(cards.length);
     expect([...breathings, ...accents].every(card => card.audio_disabled && card.source_ref)).toBe(true);

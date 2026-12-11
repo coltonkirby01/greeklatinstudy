@@ -494,7 +494,7 @@
     "category": "Breathings",
     "front": "῾",
     "back_title": "Rough breathing",
-    "back": "Indicates an initial h-sound, as in ἁ.",
+    "back": "Indicates an initial h-sound.",
     "source_ref": "Groton 1.6",
     "audio_disabled": true
   },
@@ -503,179 +503,53 @@
     "category": "Breathings",
     "front": "᾿",
     "back_title": "Smooth breathing",
-    "back": "Indicates no initial h-sound, as in ἀ.",
+    "back": "Indicates the absence of an initial h-sound.",
     "source_ref": "Groton 1.6",
     "audio_disabled": true
   },
   {
     "id": "breathing-initial-vowel",
     "category": "Breathings",
-    "front": "Which initial sounds require a breathing mark?",
-    "back_title": "Initial vowels and diphthongs",
-    "back": "Every word beginning with a vowel or diphthong has a breathing mark.",
+    "front": "Breathing placement",
+    "back_title": "Initial vowel or second vowel of a diphthong",
+    "back": "Initial ρ and υ always take rough breathing.",
     "source_ref": "Groton 1.6",
-    "audio_disabled": true
-  },
-  {
-    "id": "breathing-diphthong",
-    "category": "Breathings",
-    "front": "Where does the breathing go on a proper diphthong?",
-    "back_title": "Second vowel",
-    "back": "For example, αἱ or αἰ; this remains true when the first letter is capitalized.",
-    "source_ref": "Groton 1.6",
-    "audio_disabled": true
-  },
-  {
-    "id": "breathing-rho",
-    "category": "Breathings",
-    "front": "What breathing does initial ρ take?",
-    "back_title": "ῥ",
-    "back": "Initial rho takes rough breathing.",
-    "source_ref": "Groton 1.6",
-    "audio_disabled": true
-  },
-  {
-    "id": "breathing-upsilon",
-    "category": "Breathings",
-    "front": "What breathing does initial υ take?",
-    "back_title": "ὑ",
-    "back": "Word-initial upsilon takes rough breathing.",
-    "source_ref": "Groton 1.6",
-    "audio_disabled": true
-  },
-  {
-    "id": "breathing-capital",
-    "category": "Breathings",
-    "front": "Where is the breathing on a capitalized initial single vowel or rho?",
-    "back_title": "To the upper left",
-    "back": "For example, Ἀ or Ῥ.",
-    "source_ref": "Groton 1.6",
-    "audio_disabled": true
-  },
-  {
-    "id": "accent-rule-ultima",
-    "category": "Accent marks",
-    "front": "Ultima",
-    "back_title": "Last syllable",
-    "back": "The final syllable of a word.",
-    "source_ref": "Groton 2.13",
-    "audio_disabled": true
-  },
-  {
-    "id": "accent-rule-penult",
-    "category": "Accent marks",
-    "front": "Penult",
-    "back_title": "Second-to-last syllable",
-    "back": "The syllable immediately before the ultima.",
-    "source_ref": "Groton 2.13",
-    "audio_disabled": true
-  },
-  {
-    "id": "accent-rule-antepenult",
-    "category": "Accent marks",
-    "front": "Antepenult",
-    "back_title": "Third-to-last syllable",
-    "back": "The syllable immediately before the penult.",
-    "source_ref": "Groton 2.13",
     "audio_disabled": true
   },
   {
     "id": "accent-rule-limit",
     "category": "Accent marks",
-    "front": "Which syllables can receive an accent?",
-    "back_title": "Ultima, penult, antepenult",
-    "back": "An accent never falls earlier than the third-to-last syllable.",
+    "front": "Permitted positions of each accent",
+    "back_title": "Acute: antepenult, penult, ultima",
+    "back": "Circumflex: penult, ultima.\nGrave: ultima.",
     "source_ref": "Groton 2.13",
-    "audio_disabled": true
-  },
-  {
-    "id": "accent-rule-circumflex-quantity",
-    "category": "Accent marks",
-    "front": "What vowel quantity permits a circumflex?",
-    "back_title": "Naturally long",
-    "back": "A circumflex requires a long vowel or diphthong.",
-    "source_ref": "Groton 2.14",
-    "audio_disabled": true
-  },
-  {
-    "id": "accent-rule-grave-replacement",
-    "category": "Accent marks",
-    "front": "When does a final acute become a grave?",
-    "back_title": "Before another word",
-    "back": "Normally when the next word follows without intervening punctuation; enclitics are a later exception.",
-    "source_ref": "Groton 2.14",
     "audio_disabled": true
   },
   {
     "id": "accent-rule-antepenult-short",
     "category": "Accent marks",
-    "front": "Accent wanted on the antepenult; short ultima",
-    "back_title": "Acute on the antepenult",
-    "back": "It may remain there.",
-    "source_ref": "Groton 2.15",
-    "audio_disabled": true
-  },
-  {
-    "id": "accent-rule-antepenult-long",
-    "category": "Accent marks",
-    "front": "Accent wanted on the antepenult; long ultima",
-    "back_title": "Acute on the penult",
-    "back": "The accent must move one syllable toward the end.",
+    "front": "Antepenult rule",
+    "back_title": "Only if the ultima is short",
+    "back": "The antepenult may be accented only if the ultima is short.",
     "source_ref": "Groton 2.15",
     "audio_disabled": true
   },
   {
     "id": "accent-rule-penult-circumflex",
     "category": "Accent marks",
-    "front": "Accented naturally long penult; short ultima",
-    "back_title": "Circumflex on the penult",
-    "back": "If the penult is accented under these conditions, it takes a circumflex.",
+    "front": "Penult rule",
+    "back_title": "Circumflex if long penult and short ultima",
+    "back": "If an accented penult is naturally long and the ultima is short, the penult takes a circumflex. Otherwise, it takes an acute.",
     "source_ref": "Groton 2.15",
     "audio_disabled": true
   },
   {
-    "id": "accent-rule-penult-acute",
+    "id": "accent-rule-grave-replacement",
     "category": "Accent marks",
-    "front": "Accented penult; short penult or long ultima",
-    "back_title": "Acute on the penult",
-    "back": "A circumflex is not permitted under either condition.",
-    "source_ref": "Groton 2.15",
-    "audio_disabled": true
-  },
-  {
-    "id": "accent-rule-diphthong-position",
-    "category": "Accent marks",
-    "front": "Where is the accent on a proper diphthong?",
-    "back_title": "Second vowel of the diphthong",
-    "back": "For example, αἴ or αὖ.",
-    "source_ref": "Groton 2.12",
-    "audio_disabled": true
-  },
-  {
-    "id": "accent-rule-breathing-position",
-    "category": "Accent marks",
-    "front": "How do an acute or grave combine with a breathing?",
-    "back_title": "Accent to the right of the breathing",
-    "back": "For example, ἄ or ἂ.",
-    "source_ref": "Groton 2.12",
-    "audio_disabled": true
-  },
-  {
-    "id": "accent-rule-circumflex-breathing",
-    "category": "Accent marks",
-    "front": "How does a circumflex combine with a breathing?",
-    "back_title": "Circumflex above the breathing",
-    "back": "For example, ἆ.",
-    "source_ref": "Groton 2.12",
-    "audio_disabled": true
-  },
-  {
-    "id": "accent-rule-final-ai-oi",
-    "category": "Accent marks",
-    "front": "How do final αι and οι usually count for accentuation?",
-    "back_title": "Short for accentuation",
-    "back": "Though diphthongs are normally long, final αι and οι generally count as short for accent rules.",
-    "source_ref": "Groton 2.15",
+    "front": "When does an acute become a grave?",
+    "back_title": "Final acute before another word",
+    "back": "A final acute normally becomes a grave when followed immediately by another word without intervening punctuation, except before enclitics.",
+    "source_ref": "Groton 2.14",
     "audio_disabled": true
   }
 ]
