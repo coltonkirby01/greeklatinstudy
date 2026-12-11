@@ -26,7 +26,10 @@ describe("Groton section attribution",()=>{
    const page=fs.readFileSync("src/pages/greek-page-v2.tsx","utf8");
    expect(page).toContain("function GreekSourceFooter");
    expect(page).toContain("<GreekCardAudio card={card} />}<GreekSourceFooter card={card} />");
-   expect(page).toContain('label={card.category ?? "Greek endings"} />}\n    <GreekSourceFooter card={card} />');
+   const chart = page.slice(page.indexOf("function GreekEndingChart"), page.indexOf("function GreekCardAudio"));
+   expect(chart).toContain('label={card.category ?? "Greek endings"} />');
+   expect(chart).toContain("card.metadata?.usageNote");
+   expect(chart.indexOf("<GreekSourceFooter card={card} />")).toBeGreaterThan(chart.indexOf("card.metadata?.usageNote"));
    expect(page).not.toContain("sourceRef(card)");
  });
 });

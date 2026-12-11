@@ -129,7 +129,7 @@ describe("Groton Lessons 9–10 expansion", () => {
       const activePage = fs.readFileSync("src/pages/greek-page-v2.tsx", "utf8");
       expect(activePage).toContain('endingKeys: [keys.imperfectActiveIndicativeEndings]');
       expect(activePage).toContain('config.lesson === 10 && grammarDeck && exactGroup(grammarDeck,"Temporal Augments",keys.temporalAugments');
-      expect(activePage).toContain('keys.lesson6LetterChanges, keys.temporalAugments];');
+      expect(activePage).toContain('keys.lesson6LetterChanges, keys.temporalAugments, ...greekGrammarRuleLessons.map(greekGrammarRuleKey)];');
       expect(activePage).toContain('...(config.lesson === 10 ? [keys.temporalAugments] : [])');
       expect(activePage).toContain('[keys.temporalAugments, "Temporal Augments"]');
       expect(activePage).toContain("return exactGroup(grammarDeck,category,key,cards");

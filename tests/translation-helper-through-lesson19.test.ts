@@ -81,7 +81,7 @@ describe("Groton Translation Helper coverage through Lesson 19", () => {
 
   it("recognizes every new Lesson 19 word and all explicitly listed principal parts", () => {
     const lesson19 = vocabulary.find((x) => x.n === 19)?.cards ?? [];
-    expect(lesson19).toHaveLength(11);
+    expect(lesson19).toHaveLength(12);
     for (const entry of lesson19) {
       const tokens = entry.greek.split(",").slice(0, entry.part_of_speech === "verb" ? 3 : 1);
       for (const segment of tokens) {
@@ -91,6 +91,7 @@ describe("Groton Translation Helper coverage through Lesson 19", () => {
     }
     expect(matchesVocabulary("ἔλαβον", "lesson19-v1")).toBe(true);
     expect(matchesVocabulary("ἔμεινα", "lesson19-v2")).toBe(true);
+    expect(matchesVocabulary("συνέλαβον", "lesson19-v12")).toBe(true);
   });
 
   it("uses strong aorist stems to index indicative, infinitive, imperative, and middle forms", () => {

@@ -1,0 +1,25 @@
+import fs from "node:fs";
+import { describe, expect, it } from "vitest";
+import { greekGrammarRuleLessons, greekGrammarRuleKey, loadGreekGrammarRulesDeck } from "../src/data/greek-grammar-rules";
+import { BUILTIN_STUDY_DECKS } from "../src/features/study/builtin-study-catalog";
+import { translationGreekRegistrations } from "../src/features/translation/dictionary-sources";
+
+describe("Greek I quiz grammar review", () => {
+  it("adds precisely twelve text-only rules with source references in ten lessons", async () => {
+    const deck = await loadGreekGrammarRulesDeck();
+    expect(deck.cards).toHaveLength(12);
+    expect(new Set(deck.cards.map(card=>card.id)).size).toBe(12);
+    expect(greekGrammarRuleLessons).toEqual([4,8,9,10,12,14,18,20,23,24]);
+    expect(greekGrammarRuleKey(4)).toBe("lesson4-grammar-rules");
+    expect(deck.cards.every(card=>card.deckId===deck.id && card.metadata?.audioDisabled && String(card.metadata?.sourceRef).startsWith("Greek I, Quiz"))).toBe(true);
+    expect(BUILTIN_STUDY_DECKS.some(entry=>entry.id===deck.id)).toBe(true);
+    const dictionary=translationGreekRegistrations();
+    expect([...dictionary.grotonGrammar,...dictionary.grotonVocabulary].some(entry=>entry.id===deck.id)).toBe(false);
+  });
+  it("registers the lesson groups and both ordinary and saved-card sources", () => {
+    const page=fs.readFileSync("src/pages/greek-page-v2.tsx","utf8");
+    expect(page).toContain('exactGroup(decks.grammarRules, "Grammar rules", ruleKey, ruleCards');
+    expect(page).toContain("selected.has(greekGrammarRuleKey");
+    expect(page).toContain('appendSaved("saved-quiz-grammar-rules"');
+  });
+});
