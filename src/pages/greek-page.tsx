@@ -89,6 +89,7 @@ const keys = {
   firstDeclensionNeanias: "lesson9-first-declension-neanias",
   lesson10Vocabulary: "lesson10-vocabulary",
   imperfectActiveIndicativeEndings: "lesson10-imperfect-active-indicative-endings",
+  temporalAugments: "lesson10-temporal-augments",
   imperfectActiveIndicative: "lesson10-imperfect-active-indicative",
 } as const;
 
@@ -124,7 +125,7 @@ const lesson9EndingsKeys = [keys.firstDeclensionMasculineEndings] as const;
 const lesson9ParadigmKeys = [keys.firstDeclensionMathetes, keys.firstDeclensionNeanias] as const;
 const lesson9GrammarKeys = [...lesson9EndingsKeys, ...lesson9ParadigmKeys] as const;
 const lesson9Keys = [keys.lesson9Vocabulary, ...lesson9GrammarKeys] as const;
-const lesson10EndingsKeys = [keys.imperfectActiveIndicativeEndings] as const;
+const lesson10EndingsKeys = [keys.imperfectActiveIndicativeEndings, keys.temporalAugments] as const;
 const lesson10ParadigmKeys = [keys.imperfectActiveIndicative] as const;
 const lesson10GrammarKeys = [...lesson10EndingsKeys, ...lesson10ParadigmKeys] as const;
 const lesson10Keys = [keys.lesson10Vocabulary, ...lesson10GrammarKeys] as const;
@@ -191,6 +192,7 @@ const lesson9GrammarCategoryByKey = new Map<string, string>([
 
 const lesson10GrammarCategoryByKey = new Map<string, string>([
   [keys.imperfectActiveIndicativeEndings, "Imperfect Active Indicative Endings"],
+  [keys.temporalAugments, "Temporal Augments"],
   [keys.imperfectActiveIndicative, "Imperfect Active Indicative"],
 ]);
 
@@ -788,6 +790,7 @@ export function GreekPage() {
         return <span className={source.direction === "forward" ? "greek-front" : "study-prompt reverse-text-prompt"}>{copy.prompt}</span>;
       }}
       renderBack={(card, copy, source) => {
+        if (card.metadata?.studySource === "temporal-augment-rule") return <div className="answer-block"><strong className="study-answer" style={{ whiteSpace: "pre-line" }}>{copy.answer}</strong>{sourceRef(card) && <span className="answer-notes">{sourceRef(card)}</span>}</div>;
         if (source.deck.id === decks.foundation.id) {
           const details = source.direction === "forward" ? card.back.split("\n").slice(1).join("\n") : card.reverseBack?.split("\n").slice(1).join("\n");
           return <div className="answer-block"><strong className={source.direction === "reverse" ? "greek-front compact-greek" : "greek-answer-title"}>{source.direction === "reverse" ? card.front : String(card.metadata?.backTitle ?? "Answer")}</strong><span className="answer-notes">{details}</span>{sourceRef(card) && <span className="answer-notes">{sourceRef(card)}</span>}<GreekCardAudio card={card} /></div>;

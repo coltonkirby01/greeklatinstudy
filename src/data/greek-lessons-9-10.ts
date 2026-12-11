@@ -24,6 +24,13 @@ type GreekContractionSourceCard = {
   source_ref: string;
 };
 
+type GreekTemporalAugmentSourceCard = {
+  id: string;
+  result: string;
+  inputs: string[];
+  source_ref: string;
+};
+
 type GreekGrammarSourceCard = {
   id: string;
   category: string;
@@ -173,7 +180,7 @@ function grammarDeck(lesson: GrotonLesson, source: GreekGrammarSourceCard[]): De
     : lesson === 10
       ? {
           eyebrow: "Imperfect active indicative",
-          description: "Two Lesson 10 grammar cards: imperfect active indicative endings and the παιδεύω model paradigm.",
+          description: "Imperfect active indicative endings, the παιδεύω model paradigm, and seven temporal-augment rules from §67.",
           sourceNote: "Groton Lesson 10, pp. 57–59.",
         }
       : lesson === 11
@@ -272,7 +279,29 @@ export function loadGreekLesson10VocabularyDeck() {
 }
 
 export function loadGreekLesson10GrammarDeck() {
-  lesson10GrammarPromise ??= fetchText("data/greek-lesson10-grammar.json").then((text) => grammarDeck(10, JSON.parse(text) as GreekGrammarSourceCard[]));
+  lesson10GrammarPromise ??= Promise.all([
+    fetchText("data/greek-lesson10-grammar.json"),
+    fetchText("data/greek-lesson10-temporal-augments.json"),
+  ]).then(([grammarText, augmentText]) => {
+    const deck = grammarDeck(10, JSON.parse(grammarText) as GreekGrammarSourceCard[]);
+    const augments: GreekTemporalAugmentSourceCard[] = JSON.parse(augmentText);
+    const cards: StudyCard[] = augments.map((entry, index) => ({
+      id: entry.id,
+      deckId: deck.id,
+      front: entry.result,
+      back: entry.inputs.join("\n"),
+      category: "Temporal Augments",
+      rank: deck.cards.length + index + 1,
+      source: "From Alpha to Omega, Lesson 10",
+      metadata: {
+        lesson: 10,
+        studySource: "temporal-augment-rule",
+        sourceRef: entry.source_ref,
+        audioDisabled: true,
+      },
+    }));
+    return { ...deck, cards: [...deck.cards, ...cards] };
+  });
   return lesson10GrammarPromise;
 }
 

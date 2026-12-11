@@ -10,7 +10,8 @@ function originalGreek(card: { greek: string; third_principal_part?: string; fou
 }
 
 import fs from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { loadGreekLesson10GrammarDeck } from "../src/data/greek-lessons-9-10";
 import { hasAmbiguousGreekTonos } from "../src/features/greek/greek-orthography";
 import { resolveBuiltinGreekAsset } from "../supabase/functions/course-audio/builtin-greek-assets";
 
@@ -106,6 +107,26 @@ describe("Groton Lessons 9–10 expansion", () => {
       { label: "2nd person", cells: ["ἐπαίδευες", "ἐπαιδεύετε"] },
       { label: "3rd person", cells: ["ἐπαίδευε(ν)", "ἐπαίδευον"] },
     ]);
+  });
+
+  it("adds seven result-to-source temporal augment cards to the existing Lesson 10 grammar deck", async () => {
+    const data = readJson<Array<{ id: string; result: string; inputs: string[]; source_ref: string }>>("public/data/greek-lesson10-temporal-augments.json");
+    expect(data.map(card => card.result)).toEqual(["η", "ῑ", "ῡ", "ω", "ῃ", "ηυ", "ῳ"]);
+    expect(data.map(card => card.inputs)).toEqual([["α", "ε"], ["ι"], ["υ"], ["ο"], ["αι", "ει (sometimes remains ει)"], ["αυ (sometimes remains αυ)", "ευ (sometimes remains ευ)"], ["οι"]]);
+    expect(new Set(data.map(card => card.id)).size).toBe(7);
+    expect(data.every(card => card.source_ref === "Groton 10.67")).toBe(true);
+    vi.stubGlobal("fetch", async (url: string) => ({ ok: true, text: async () => fs.readFileSync("public/data/" + url.split("/").at(-1), "utf8") }));
+    try {
+      const deck = await loadGreekLesson10GrammarDeck();
+      expect(deck.cards).toHaveLength(9);
+      const augments = deck.cards.filter(card => card.category === "Temporal Augments");
+      expect(augments.map(card => card.front)).toEqual(data.map(card => card.result));
+      expect(augments.map(card => card.back)).toEqual(data.map(card => card.inputs.join("\n")));
+      expect(augments.every(card => card.metadata?.audioDisabled === true)).toBe(true);
+      const activePage = fs.readFileSync("src/pages/greek-page-v2.tsx", "utf8");
+      expect(activePage).toContain('endingKeys: [keys.imperfectActiveIndicativeEndings, keys.temporalAugments]');
+      expect(activePage).toContain('[keys.temporalAugments, "Temporal Augments"]');
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it("keeps new source data polytonic and registers audio definitions without paid prewarming", () => {

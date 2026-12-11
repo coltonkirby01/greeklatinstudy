@@ -1,0 +1,61 @@
+[
+  {
+    "id": "lesson10-temporal-augment-eta",
+    "result": "η",
+    "inputs": [
+      "α",
+      "ε"
+    ],
+    "source_ref": "Groton 10.67"
+  },
+  {
+    "id": "lesson10-temporal-augment-iota",
+    "result": "ῑ",
+    "inputs": [
+      "ι"
+    ],
+    "source_ref": "Groton 10.67"
+  },
+  {
+    "id": "lesson10-temporal-augment-upsilon",
+    "result": "ῡ",
+    "inputs": [
+      "υ"
+    ],
+    "source_ref": "Groton 10.67"
+  },
+  {
+    "id": "lesson10-temporal-augment-omega",
+    "result": "ω",
+    "inputs": [
+      "ο"
+    ],
+    "source_ref": "Groton 10.67"
+  },
+  {
+    "id": "lesson10-temporal-augment-eta-iota",
+    "result": "ῃ",
+    "inputs": [
+      "αι",
+      "ει (sometimes remains ει)"
+    ],
+    "source_ref": "Groton 10.67"
+  },
+  {
+    "id": "lesson10-temporal-augment-eta-upsilon",
+    "result": "ηυ",
+    "inputs": [
+      "αυ (sometimes remains αυ)",
+      "ευ (sometimes remains ευ)"
+    ],
+    "source_ref": "Groton 10.67"
+  },
+  {
+    "id": "lesson10-temporal-augment-omega-iota",
+    "result": "ῳ",
+    "inputs": [
+      "οι"
+    ],
+    "source_ref": "Groton 10.67"
+  }
+]
