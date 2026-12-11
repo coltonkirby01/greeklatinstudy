@@ -54,6 +54,7 @@ import { useAuth } from "../features/auth/auth-context";
 import { ClassicalGreekAudio } from "../features/greek/classical-greek-audio";
 import { oneWordVocabularyGloss } from "../features/greek/vocabulary-selector-gloss";
 import { grotonSourceReference } from "../features/greek/groton-source-reference";
+import { greekGrammarMenuGroups } from "../features/greek/grammar-menu-groups";
 import { TranslationVocabDeckFilter, useTranslationVocabStudy } from "../features/translation/translation-vocab-study";
 import { useCardExclusions } from "../features/study/card-exclusions";
 import { loadGreekFilterSelection, saveGreekFilterSelection, migrateGreekPronounSelection } from "../features/study/filter-preferences";
@@ -796,6 +797,26 @@ export function GreekPage() {
     return <ExactCardGroup key={key} title={title} cards={cards} isSelected={card=>exactCardSelected(sourceDeck,card)} onCardChange={(card,checked)=>changeExactCard(sourceDeck,card,checked)} onGroupChange={checked=>changeGroups([key],checked)} labelForCard={labelForCard}/>;
   }
 
+  function renderGrammarGroups(config: LessonConfig, grammarDeck: DeckDefinition) {
+    const groups = greekGrammarMenuGroups(config.lesson, config.endingKeys.map(key => ({ key, category: config.categoryByKey.get(key)! })));
+    return groups.map(group => {
+      if (!group.family) {
+        const {key,category}=group.entries[0];
+        const cards=grammarDeck.cards.filter(card=>card.category===category);
+        return exactGroup(grammarDeck,category,key,cards,card=>card.front);
+      }
+      const groupKeys=group.entries.map(entry=>entry.key);
+      const entries=group.entries.flatMap(entry=>{
+        const cards=grammarDeck.cards.filter(card=>card.category===entry.category);
+        return cards.map(card=>({card,label:cards.length===1?entry.label:card.front}));
+      });
+      const selectedCount=entries.filter(({card})=>exactCardSelected(grammarDeck,card)).length;
+      return <FilterDisclosure key={groupKeys.join("|")} title={group.title} nested count={entries.length} summary={`${selectedCount} of ${entries.length} selected`} checked={entries.length>0&&selectedCount===entries.length} mixed={selectedCount>0&&selectedCount<entries.length} onCheckedChange={checked=>changeGroups(groupKeys,checked)}>
+        {entries.map(({card,label})=><FilterCheckbox key={card.id} label={label} checked={exactCardSelected(grammarDeck,card)} onChange={checked=>changeExactCard(grammarDeck,card,checked)}/>)}
+      </FilterDisclosure>;
+    });
+  }
+
   return <main className="page-shell study-page">
     <div className="study-page-heading"><div><h1>Greek</h1></div></div>
     {!user && <div className="guest-banner"><span>You are studying as a guest. Progress stays on this device.</span><Link to="/account">Sign in to sync</Link></div>}
@@ -811,7 +832,7 @@ export function GreekPage() {
           {lessonConfigs.map(config=>{const sourceDeck=decks[config.vocabularyDeck];return exactGroup(sourceDeck,`Lesson ${config.lesson} Vocabulary`,config.vocabularyKey,sourceDeck.cards);})}
         </FilterDisclosure>
         <FilterDisclosure title="All Endings" checked={endingsState.checked} mixed={endingsState.mixed} onCheckedChange={checked=>changeGroups(allEndingKeys,checked)}>
-          {lessonConfigs.filter(config=>config.grammarDeck&&config.endingKeys.length).map(config=>{const sourceDeck=decks[config.grammarDeck!],state=groupSelectionState(config.endingKeys);return <FilterDisclosure key={config.lesson} title={`Lesson ${config.lesson}`} nested checked={state.checked} mixed={state.mixed} onCheckedChange={checked=>changeGroups(config.endingKeys,checked)}>{config.endingKeys.map(key=>{const category=config.categoryByKey.get(key)!;return exactGroup(sourceDeck,category,key,sourceDeck.cards.filter(card=>card.category===category));})}</FilterDisclosure>;})}
+          {lessonConfigs.filter(config=>config.grammarDeck&&config.endingKeys.length).map(config=>{const sourceDeck=decks[config.grammarDeck!],state=groupSelectionState(config.endingKeys);return <FilterDisclosure key={config.lesson} title={`Lesson ${config.lesson}`} nested checked={state.checked} mixed={state.mixed} onCheckedChange={checked=>changeGroups(config.endingKeys,checked)}>{renderGrammarGroups(config,sourceDeck)}</FilterDisclosure>;})}
         </FilterDisclosure>
       </FilterSection>
 
@@ -876,11 +897,7 @@ export function GreekPage() {
           </FilterDisclosure>}
           {config.lesson === 10 && grammarDeck && exactGroup(grammarDeck,"Temporal Augments",keys.temporalAugments,grammarDeck.cards.filter(card=>card.category==="Temporal Augments"),card=>card.front)}
           {config.endingKeys.length > 0 && grammarDeck && <FilterDisclosure title={config.lesson === 19 ? "Endings & Pronoun Forms" : config.lesson === 21 ? "Pronoun Forms" : config.lesson === 23 ? "Relative Pronoun & πᾶς Forms" : "Endings"} summary={`${endingState.selectedCount} of ${config.endingKeys.length} selected`} count={config.endingKeys.length} nested checked={endingState.checked} mixed={endingState.mixed} onCheckedChange={(checked) => changeGroups(config.endingKeys, checked)}>
-            {config.endingKeys.map((key) => {
-              const category = config.categoryByKey.get(key)!;
-              const cards = grammarDeck.cards.filter((card) => card.category === category);
-              return exactGroup(grammarDeck,category,key,cards,card=>card.front);
-            })}
+            {renderGrammarGroups(config,grammarDeck)}
           </FilterDisclosure>}
         </FilterDisclosure>;
       })}
