@@ -53,6 +53,7 @@ import { NEW_TESTAMENT_FREQUENCY_GROUPS, loadGreekNewTestamentVocabularyDeck, ne
 import { useAuth } from "../features/auth/auth-context";
 import { ClassicalGreekAudio } from "../features/greek/classical-greek-audio";
 import { oneWordVocabularyGloss } from "../features/greek/vocabulary-selector-gloss";
+import { grotonSourceReference } from "../features/greek/groton-source-reference";
 import { TranslationVocabDeckFilter, useTranslationVocabStudy } from "../features/translation/translation-vocab-study";
 import { useCardExclusions } from "../features/study/card-exclusions";
 import { loadGreekFilterSelection, saveGreekFilterSelection, migrateGreekPronounSelection } from "../features/study/filter-preferences";
@@ -479,8 +480,13 @@ function chartRows(card: StudyCard): GreekChartRow[] {
   });
 }
 
-function sourceRef(card: StudyCard) {
-  return typeof card.metadata?.sourceRef === "string" ? card.metadata.sourceRef : "";
+function GreekSourceFooter({card}: {card:StudyCard}) {
+  const raw = typeof card.metadata?.sourceRef === "string" ? card.metadata.sourceRef : "";
+  const ref = grotonSourceReference(raw, Number(card.metadata?.lesson ?? 0));
+  if (!raw) return (card.deckId === "greek-i" || card.deckId.startsWith("alpha-omega-")) ? <span className="answer-notes groton-source-footer">Groton section missing — verification needed</span> : null;
+  return <span className="answer-notes groton-source-footer" style={{display:"block",textAlign:"center",fontSize:".78rem",marginTop:".4rem"}} title={raw}>
+    {ref?.label ?? raw}{ref?.qualifier && <span style={{display:"block",fontSize:".72rem"}}>{ref.qualifier}</span>}
+  </span>;
 }
 
 function GreekEndingChart({ card }: { card: StudyCard }) {
@@ -493,8 +499,8 @@ function GreekEndingChart({ card }: { card: StudyCard }) {
       <thead><tr><th scope="col">{firstColumnLabel}</th>{columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr></thead>
       <tbody>{rows.map((row) => <tr key={row.label}><th scope="row">{row.label}</th>{row.cells.map((cell, index) => <td key={`${row.label}-${columns[index] ?? index}`}><strong className="greek-front compact-greek">{cell}</strong></td>)}</tr>)}</tbody>
     </table>
-    {sourceRef(card) && <span className="answer-notes">{sourceRef(card)}</span>}
     {card.metadata?.pronunciationText !== undefined && <ClassicalGreekAudio assetId={card.id} label={card.category ?? "Greek endings"} />}
+    <GreekSourceFooter card={card} />
   </div>;
 }
 
@@ -896,13 +902,13 @@ export function GreekPage() {
       renderBack={(card, copy, source) => {
         if (source.deck.id === decks.foundation.id) {
           const details = source.direction === "forward" ? card.back.split("\n").slice(1).join("\n") : card.reverseBack?.split("\n").slice(1).join("\n");
-          return <div className="answer-block"><strong className={source.direction === "reverse" ? "greek-front compact-greek" : "greek-answer-title"}>{source.direction === "reverse" ? card.front : String(card.metadata?.backTitle ?? "Answer")}</strong><span className="answer-notes">{details}</span>{sourceRef(card) && <span className="answer-notes">{sourceRef(card)}</span>}{card.metadata?.audioDisabled !== true && <GreekCardAudio card={card} />}</div>;
+          return <div className="answer-block"><strong className={source.direction === "reverse" ? "greek-front compact-greek" : "greek-answer-title"}>{source.direction === "reverse" ? card.front : String(card.metadata?.backTitle ?? "Answer")}</strong><span className="answer-notes">{details}</span>{card.metadata?.audioDisabled !== true && <GreekCardAudio card={card} />}<GreekSourceFooter card={card} /></div>;
         }
         if (chartRows(card).length) return <div className="answer-block"><GreekEndingChart card={card} /></div>;
-        if (card.metadata?.studySource === "temporal-augment-rule") return <div className="answer-block"><strong className="study-answer" style={{ whiteSpace: "pre-line", textAlign: "center", fontSize: "clamp(1.7rem, 3.3vw, 2.35rem)", lineHeight: 1.6 }}>{copy.answer}</strong>{card.notes && <span className="answer-notes">{card.notes}</span>}{sourceRef(card) && <span className="answer-notes">{sourceRef(card)}</span>}</div>;
-        if (card.metadata?.studySource === "letter-change-rule") return <div className="answer-block">{copy.answer.split("\n\n").map(group => { const [heading, ...lines] = group.split("\n"); return <div key={heading} style={{ display: "grid", gap: ".3rem", marginBlock: ".4rem" }}><span className="answer-notes" style={{ fontWeight: 600 }}>{heading}</span><strong className="study-answer" style={{ whiteSpace: "pre-line", fontSize: "clamp(1.7rem, 3.3vw, 2.35rem)", lineHeight: 1.35 }}>{lines.join("\n")}</strong></div>; })}{sourceRef(card) && <span className="answer-notes">{sourceRef(card)}</span>}</div>;
-        if (source.deck.id === decks.lesson15Contractions.id) return <div className="answer-block"><strong className="study-answer" style={{ whiteSpace: "pre-line", fontSize: "clamp(1.7rem, 3.3vw, 2.35rem)", lineHeight: 1.6 }}>{copy.answer}</strong>{sourceRef(card) && <span className="answer-notes">{sourceRef(card)}</span>}</div>;
-        return <div className="answer-block"><strong className={source.direction === "reverse" ? "greek-front compact-greek" : "study-answer"}>{copy.answer}</strong>{card.notes && <span className="answer-notes">{card.notes}</span>}{sourceRef(card) && <span className="answer-notes">{sourceRef(card)}</span>}{card.metadata?.audioDisabled !== true && <GreekCardAudio card={card} />}</div>;
+        if (card.metadata?.studySource === "temporal-augment-rule") return <div className="answer-block"><strong className="study-answer" style={{ whiteSpace: "pre-line", textAlign: "center", fontSize: "clamp(1.7rem, 3.3vw, 2.35rem)", lineHeight: 1.6 }}>{copy.answer}</strong>{card.notes && <span className="answer-notes">{card.notes}</span>}<GreekSourceFooter card={card} /></div>;
+        if (card.metadata?.studySource === "letter-change-rule") return <div className="answer-block">{copy.answer.split("\n\n").map(group => { const [heading, ...lines] = group.split("\n"); return <div key={heading} style={{ display: "grid", gap: ".3rem", marginBlock: ".4rem" }}><span className="answer-notes" style={{ fontWeight: 600 }}>{heading}</span><strong className="study-answer" style={{ whiteSpace: "pre-line", fontSize: "clamp(1.7rem, 3.3vw, 2.35rem)", lineHeight: 1.35 }}>{lines.join("\n")}</strong></div>; })}<GreekSourceFooter card={card} /></div>;
+        if (source.deck.id === decks.lesson15Contractions.id) return <div className="answer-block"><strong className="study-answer" style={{ whiteSpace: "pre-line", fontSize: "clamp(1.7rem, 3.3vw, 2.35rem)", lineHeight: 1.6 }}>{copy.answer}</strong><GreekSourceFooter card={card} /></div>;
+        return <div className="answer-block"><strong className={source.direction === "reverse" ? "greek-front compact-greek" : "study-answer"}>{copy.answer}</strong>{card.notes && <span className="answer-notes">{card.notes}</span>}{card.metadata?.audioDisabled !== true && <GreekCardAudio card={card} />}<GreekSourceFooter card={card} /></div>;
       }}
     /></SelectedCardsProvider> : <div className="study-loading panel-surface"><span className="loading-mark">α</span><p>Preparing Greek…</p></div>}
   </main>;
