@@ -39,7 +39,7 @@ describe("Translation Helper keyboard reading", () => {
   });
   it("wires both pointer selection and keyboard navigation to the same lookup path",()=>{
     const source=fs.readFileSync("src/pages/translation-helper-page.tsx","utf8");
-    expect(source).toContain("onClick={() => chooseWord(index)}");
+    expect(source).toContain("else chooseWord(index);");
     expect(source).toContain("chooseWord(next)");
     expect(source).toContain("selectedWordIndex === index");
     expect(source).toContain("window.addEventListener(\"keydown\", onReadingKeyDown)");

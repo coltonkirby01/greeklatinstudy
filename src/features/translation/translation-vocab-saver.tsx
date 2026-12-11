@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { DictionaryMatch, TranslationHelperLanguage } from "./dictionary-sources";
 import { latinInflectionClass } from "./latin-grammar-display";
+import { ParadigmPreview } from "./paradigm-preview";
+import type { Assistance } from "./reading-assistance";
 import { latinGrammaticalPreview, latinSurfacePartOfSpeech } from "./latin-morphology-preview";
 import { greekGrammaticalPreview, greekInflectionClass, greekPartOfSpeech } from "./greek-grammar-display";
 import { deleteTranslationVocabEntry, listTranslationVocabEntries, saveTranslationVocabEntry } from "./translation-vocab-repository";
@@ -15,6 +17,9 @@ type Props = {
   surfaceWord: string | null;
   matches: readonly DictionaryMatch[];
   user: User | null;
+  assistance?: Assistance;
+  dictionary?: Map<string, DictionaryMatch[]> | null;
+  occurrence?: number | null;
 };
 
 const partOfSpeechLabels: Record<string, string> = {
@@ -117,7 +122,7 @@ function ListSection({ label, values }: { label: string; values?: readonly strin
   </InfoSection>;
 }
 
-export function TranslationVocabSaver({ language, surfaceWord, matches, user }: Props) {
+export function TranslationVocabSaver({ language, surfaceWord, matches, user, assistance = "standard", dictionary, occurrence }: Props) {
   const [entries, setEntries] = useState<TranslationVocabEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState<Set<string>>(new Set());
@@ -194,14 +199,14 @@ export function TranslationVocabSaver({ language, surfaceWord, matches, user }: 
       const degreePreview = language === "latin" ? comparisonPreview(choice.morphology, whitaker?.rawAnalyses) : null;
       const inflectionClass = language === "latin" ? latinInflectionClass(choice) : greekInflectionClass(choice);
       const meaningPreview = definitionPreview(choice.definition);
-      return <details className="translation-vocab-definition" key={key}>
+      return <details className="translation-vocab-definition" key={`${occurrence ?? surfaceWord}-${key}`} open={assistance === "advanced" && index === 0 ? true : undefined}>
         <summary>
           <span className="translation-vocab-summary-copy">
             <span className="translation-vocab-summary-meaning">{meaningPreview}</span>
-            {partOfSpeechLabel && <span className="translation-vocab-summary-pos">{partOfSpeechLabel}</span>}
-            {degreePreview && <span className="translation-vocab-summary-degree">{degreePreview}</span>}
-            {grammarPreview && <span className="translation-vocab-summary-grammar">{grammarPreview}</span>}
-            {language === "greek" && inflectionClass && <span className="translation-vocab-summary-pos">{inflectionClass.value}</span>}
+            {assistance !== "minimal" && partOfSpeechLabel && <span className="translation-vocab-summary-pos">{partOfSpeechLabel}</span>}
+            {assistance !== "minimal" && degreePreview && <span className="translation-vocab-summary-degree">{degreePreview}</span>}
+            {assistance !== "minimal" && grammarPreview && <span className="translation-vocab-summary-grammar">{grammarPreview}</span>}
+            {assistance !== "minimal" && inflectionClass && <span className="translation-vocab-summary-pos">{inflectionClass.value}</span>}
           </span>
         </summary>
 
@@ -226,6 +231,7 @@ export function TranslationVocabSaver({ language, surfaceWord, matches, user }: 
           {degreePreview && <InfoSection label="Degree of comparison">{degreePreview}</InfoSection>}
           <InfoSection label="Meaning"><p>{choice.definition}</p></InfoSection>
           <ListSection label={(choice.morphology?.length ?? 0) > 1 ? "Possible forms" : "Form"} values={choice.morphology} />
+          <InfoSection label="Paradigm"><ParadigmPreview language={language} match={choice} surface={surfaceWord} index={dictionary} /></InfoSection>
           {language === "greek" && <InfoSection label="Source">{choice.sourceRef || choice.source}</InfoSection>}
         </div>
       </details>;
