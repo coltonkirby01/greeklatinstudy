@@ -132,3 +132,13 @@ export function ExactCardSelection({ cards, isSelected, onCardChange, onCardsCha
     </FilterDisclosure>;
   })}</>;
 }
+
+/** A selectable group always expands to its exact cards, even when it has only one. */
+export function ExactCardGroup({title,cards,isSelected,onCardChange,onGroupChange,onCardsChange,labelForCard,chunkSize,nested=true}: {
+  title:string; cards:readonly StudyCard[]; isSelected:(card:StudyCard)=>boolean; onCardChange:(card:StudyCard,checked:boolean)=>void; onGroupChange:(checked:boolean)=>void; onCardsChange?:(cards:readonly StudyCard[],checked:boolean)=>void; labelForCard?:(card:StudyCard,index:number)=>string; chunkSize?:number; nested?:boolean;
+}) {
+  const selectedCount=cards.filter(isSelected).length;
+  return <FilterDisclosure title={title} count={cards.length} summary={`${selectedCount} of ${cards.length} selected`} nested={nested} checked={cards.length>0&&selectedCount===cards.length} mixed={selectedCount>0&&selectedCount<cards.length} onCheckedChange={onGroupChange}>
+    <ExactCardSelection cards={cards} isSelected={isSelected} onCardChange={onCardChange} onCardsChange={onCardsChange} labelForCard={labelForCard} chunkSize={chunkSize}/>
+  </FilterDisclosure>;
+}

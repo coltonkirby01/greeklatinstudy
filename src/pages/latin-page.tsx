@@ -18,7 +18,7 @@ import { MultiSourceStudySession, type StudySourceDefinition } from "../features
 import { loadIncludeSavedCards, saveIncludeSavedCards, savedCardRef, useSavedCards } from "../features/study/saved-cards";
 import { SavedCardsFilter, type SavedCardFilterItem } from "../features/study/saved-cards-filter";
 import { SelectedCardsProvider, type SelectedCardPanelItem } from "../features/study/selected-cards-context";
-import { FilterCheckbox, FilterDirectionControl, FilterDisclosure, FilterSection, StudyFilterMenu } from "../features/study/study-filter-menu";
+import { ExactCardGroup, FilterCheckbox, FilterDirectionControl, FilterDisclosure, FilterSection, StudyFilterMenu } from "../features/study/study-filter-menu";
 import type { DeckDefinition, SelectionMode, StudyCard, StudyDirection } from "../features/study/types";
 import { useAsync } from "../hooks/use-async";
 
@@ -864,7 +864,7 @@ export function LatinPage() {
           }}
         >
           {vocabularyDeck && <>
-            <FilterSection title="Vocabulary categories" description="Choose a category directly, or open a category with multiple subtypes for a narrower selection.">
+            <FilterSection title="Vocabulary categories" description="Select an entire category, or expand it through its subtypes to individual vocabulary cards.">
               {[...vocabularyGroups.entries()].map(([family, items]) => {
                 const values = items.map((item) => item.value);
                 const familyCards = vocabularyDeck.cards.filter((card) => values.includes(vocabularyPart(card)));
@@ -873,7 +873,7 @@ export function LatinPage() {
                 const count = items.reduce((sum, item) => sum + item.count, 0);
                 if (items.length === 1) {
                   const item = items[0];
-                  return <FilterCheckbox key={family} label={family} count={count} checked={state.checked} mixed={state.mixed} onChange={(checked) => changeVocabulary([item.value], checked)} />;
+                  return <ExactCardGroup key={family} title={family} cards={familyCards} isSelected={isDickinsonCardSelected} onCardChange={(card,checked)=>changeDickinsonCards([card],checked)} onCardsChange={changeDickinsonCards} onGroupChange={checked=>changeVocabulary([item.value],checked)} chunkSize={25} labelForCard={card=>`#${card.rank} · ${card.front}`}/>;
                 }
                 return (
                   <FilterDisclosure
@@ -895,15 +895,7 @@ export function LatinPage() {
                     <FilterSection title={family} description={`Choose all ${family.toLowerCase()} vocabulary or only specific types.`}>
                       {items.map((item) => {
                         const itemCards = vocabularyDeck.cards.filter((card) => vocabularyPart(card) === item.value);
-                        const itemSelectedCount = itemCards.filter((card) => vocabularyActive && selected(vocabularyParts, item.value) && !excludedCards.isExcluded(vocabularyDeck.id, card.id)).length;
-                        return <FilterCheckbox
-                          key={item.value}
-                          label={item.value.includes(":") ? item.value.split(":").slice(1).join(":").trim() : item.value}
-                          count={item.count}
-                          checked={Boolean(itemCards.length && itemSelectedCount === itemCards.length)}
-                          mixed={itemSelectedCount > 0 && itemSelectedCount < itemCards.length}
-                          onChange={(checked) => changeVocabulary([item.value], checked)}
-                        />;
+                        return <ExactCardGroup key={item.value} title={item.value.includes(":") ? item.value.split(":").slice(1).join(":").trim() : item.value} cards={itemCards} isSelected={isDickinsonCardSelected} onCardChange={(card,checked)=>changeDickinsonCards([card],checked)} onCardsChange={changeDickinsonCards} onGroupChange={checked=>changeVocabulary([item.value],checked)} chunkSize={25} labelForCard={card=>`#${card.rank} · ${card.front}`}/>;
                       })}
                     </FilterSection>
                   </FilterDisclosure>

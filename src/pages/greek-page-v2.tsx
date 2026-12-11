@@ -61,7 +61,7 @@ import { MultiSourceStudySession, type StudySourceDefinition } from "../features
 import { loadIncludeSavedCards, saveIncludeSavedCards, savedCardRef, useSavedCards } from "../features/study/saved-cards";
 import { SavedCardsFilter, type SavedCardFilterItem } from "../features/study/saved-cards-filter";
 import { SelectedCardsProvider, type SelectedCardPanelItem } from "../features/study/selected-cards-context";
-import { FilterCheckbox, FilterDirectionControl, FilterDisclosure, FilterSection, StudyFilterMenu } from "../features/study/study-filter-menu";
+import { ExactCardGroup, FilterCheckbox, FilterDirectionControl, FilterDisclosure, FilterSection, StudyFilterMenu } from "../features/study/study-filter-menu";
 import type { DeckDefinition, SelectionMode, StudyCard, StudyDirection } from "../features/study/types";
 import { useAsync } from "../hooks/use-async";
 
@@ -614,8 +614,10 @@ export function GreekPage() {
 
   function groupSelectionState(values: readonly string[]) {
     const base = groupState(selected, values);
-    const hasExcluded = cardsForGroupKeys(values).some(({ deckId, cardId }) => excludedCards.isExcluded(deckId, cardId));
-    return { ...base, checked: base.checked && !hasExcluded, mixed: base.mixed || (base.checked && hasExcluded) };
+    const allowed = new Set(values);
+    const cards = decks ? deckList(decks).flatMap(sourceDeck => sourceDeck.cards.filter(card => allowed.has(groupKeyForCard(sourceDeck, card) ?? "")).map(card => ({sourceDeck,card}))) : [];
+    const selectedCardCount = cards.filter(({sourceDeck,card}) => exactCardSelected(sourceDeck,card)).length;
+    return cards.length ? { ...base, checked: selectedCardCount === cards.length, mixed: selectedCardCount > 0 && selectedCardCount < cards.length } : base;
   }
 
   function changeGroups(values: readonly string[], checked: boolean) {
@@ -781,6 +783,9 @@ export function GreekPage() {
   const lesson2State = groupSelectionState(lesson2Keys);
   const greekLessonsState = groupSelectionState(greekLessonKeys);
   const countFoundation = (category: string) => decks?.foundation.cards.filter((card) => card.category === category).length ?? 0;
+  function exactGroup(sourceDeck: DeckDefinition, title:string, key:string, cards:readonly StudyCard[], labelForCard?:(card:StudyCard,index:number)=>string) {
+    return <ExactCardGroup key={key} title={title} cards={cards} isSelected={card=>exactCardSelected(sourceDeck,card)} onCardChange={(card,checked)=>changeExactCard(sourceDeck,card,checked)} onGroupChange={checked=>changeGroups([key],checked)} labelForCard={labelForCard}/>;
+  }
 
   return <main className="page-shell study-page">
     <div className="study-page-heading"><div><h1>Greek</h1></div></div>
@@ -793,8 +798,12 @@ export function GreekPage() {
       </FilterSection>
       <FilterSection title="Quick select" onAll={() => { setSelected(new Set(allKeys)); excludedCards.clear(); translationVocab.selectAll(); }} onNone={() => { setSelected(new Set()); setIncludeSavedCards(false); translationVocab.selectNone(); }}>
         <SavedCardsFilter items={savedCardFilterItems} ready={savedCards.ready} onAllChange={changeSavedCards} onItemChange={changeSavedCardEntry} />
-        <FilterCheckbox label="All Lesson Vocabulary" checked={vocabularyState.checked} mixed={vocabularyState.mixed} onChange={(checked) => changeGroups(allVocabularyKeys, checked)} />
-        <FilterCheckbox label="All Endings" checked={endingsState.checked} mixed={endingsState.mixed} onChange={(checked) => changeGroups(allEndingKeys, checked)} />
+        <FilterDisclosure title="All Lesson Vocabulary" checked={vocabularyState.checked} mixed={vocabularyState.mixed} onCheckedChange={checked=>changeGroups(allVocabularyKeys,checked)}>
+          {lessonConfigs.map(config=>{const sourceDeck=decks[config.vocabularyDeck];return exactGroup(sourceDeck,`Lesson ${config.lesson} Vocabulary`,config.vocabularyKey,sourceDeck.cards);})}
+        </FilterDisclosure>
+        <FilterDisclosure title="All Endings" checked={endingsState.checked} mixed={endingsState.mixed} onCheckedChange={checked=>changeGroups(allEndingKeys,checked)}>
+          {lessonConfigs.filter(config=>config.grammarDeck&&config.endingKeys.length).map(config=>{const sourceDeck=decks[config.grammarDeck!],state=groupSelectionState(config.endingKeys);return <FilterDisclosure key={config.lesson} title={`Lesson ${config.lesson}`} nested checked={state.checked} mixed={state.mixed} onCheckedChange={checked=>changeGroups(config.endingKeys,checked)}>{config.endingKeys.map(key=>{const category=config.categoryByKey.get(key)!;return exactGroup(sourceDeck,category,key,sourceDeck.cards.filter(card=>card.category===category));})}</FilterDisclosure>;})}
+        </FilterDisclosure>
       </FilterSection>
 
       <TranslationVocabDeckFilter study={translationVocab} />
@@ -814,8 +823,8 @@ export function GreekPage() {
       <FilterDisclosure title="Lesson 1" nested summary={`${lesson1State.selectedCount} of ${lesson1Keys.length} groups selected`} checked={lesson1State.checked} mixed={lesson1State.mixed} onCheckedChange={(checked) => changeGroups(lesson1Keys, checked)}>
         <FilterDisclosure title="Alphabet" summary={`${alphabetState.selectedCount} of ${alphabetKeys.length} cases selected`} count={countFoundation(categories.uppercase) + countFoundation(categories.lowercase)} nested checked={alphabetState.checked} mixed={alphabetState.mixed} onCheckedChange={(checked) => changeGroups(alphabetKeys, checked)}>
           <FilterSection title="Letter case">
-            <FilterCheckbox label="Uppercase" count={countFoundation(categories.uppercase)} checked={groupSelectionState([keys.uppercase]).checked} mixed={groupSelectionState([keys.uppercase]).mixed} onChange={(checked) => changeGroups([keys.uppercase], checked)} />
-            <FilterCheckbox label="Lowercase" count={countFoundation(categories.lowercase)} checked={groupSelectionState([keys.lowercase]).checked} mixed={groupSelectionState([keys.lowercase]).mixed} onChange={(checked) => changeGroups([keys.lowercase], checked)} />
+            {exactGroup(decks.foundation,"Uppercase",keys.uppercase,decks.foundation.cards.filter(card=>card.category===categories.uppercase),card=>`${card.front} — ${card.metadata?.backTitle ?? ""}`)}
+            {exactGroup(decks.foundation,"Lowercase",keys.lowercase,decks.foundation.cards.filter(card=>card.category===categories.lowercase),card=>`${card.front} — ${card.metadata?.backTitle ?? ""}`)}
           </FilterSection>
         </FilterDisclosure>
         <FilterDisclosure title="Letter types" nested count={countFoundation(categories.letterTypes)} summary={`${decks.foundation.cards.filter(card=>card.category===categories.letterTypes&&exactCardSelected(decks.foundation,card)).length} of ${countFoundation(categories.letterTypes)} selected`} checked={groupSelectionState([keys.letterTypes]).checked} mixed={groupSelectionState([keys.letterTypes]).mixed} onCheckedChange={checked=>changeGroups([keys.letterTypes],checked)}>
@@ -824,7 +833,7 @@ export function GreekPage() {
         <FilterDisclosure title="Breathings" nested count={countFoundation(categories.breathings)} summary={`${decks.foundation.cards.filter(card=>card.category===categories.breathings&&exactCardSelected(decks.foundation,card)).length} of ${countFoundation(categories.breathings)} selected`} checked={groupSelectionState([keys.breathings]).checked} mixed={groupSelectionState([keys.breathings]).mixed} onCheckedChange={checked=>changeGroups([keys.breathings],checked)}>
           {decks.foundation.cards.filter(card=>card.category===categories.breathings).map(card=><FilterCheckbox key={card.id} label={card.id === "breathing-rough" || card.id === "breathing-smooth" ? `${card.front} — ${card.metadata?.backTitle}` : card.front} checked={exactCardSelected(decks.foundation,card)} onChange={checked=>changeExactCard(decks.foundation,card,checked)} />)}
         </FilterDisclosure>
-        <FilterCheckbox label="Punctuation" count={countFoundation(categories.punctuation)} checked={groupSelectionState([keys.punctuation]).checked} mixed={groupSelectionState([keys.punctuation]).mixed} onChange={(checked) => changeGroups([keys.punctuation], checked)} />
+        {exactGroup(decks.foundation,"Punctuation",keys.punctuation,decks.foundation.cards.filter(card=>card.category===categories.punctuation),card=>`${card.front} — ${card.metadata?.backTitle ?? ""}`)}
       </FilterDisclosure>
 
       <FilterDisclosure title="Lesson 2" nested summary={`${lesson2State.selectedCount} of ${lesson2Keys.length} groups selected`} checked={lesson2State.checked} mixed={lesson2State.mixed} onCheckedChange={(checked) => changeGroups(lesson2Keys, checked)}>
@@ -857,14 +866,7 @@ export function GreekPage() {
             {config.endingKeys.map((key) => {
               const category = config.categoryByKey.get(key)!;
               const cards = grammarDeck.cards.filter((card) => card.category === category);
-              if (cards.length > 1) {
-                const selectedCount = cards.filter(card => exactCardSelected(grammarDeck, card)).length;
-                const state = groupSelectionState([key]);
-                return <FilterDisclosure key={key} title={category} nested count={cards.length} summary={`${selectedCount} of ${cards.length} selected`} checked={state.checked} mixed={state.mixed} onCheckedChange={checked => changeGroups([key], checked)}>
-                  {cards.map(card => <FilterCheckbox key={card.id} label={card.front} checked={exactCardSelected(grammarDeck, card)} onChange={checked => changeExactCard(grammarDeck, card, checked)} />)}
-                </FilterDisclosure>;
-              }
-              return <FilterCheckbox key={key} label={category} count={cards.length} checked={groupSelectionState([key]).checked} mixed={groupSelectionState([key]).mixed} onChange={(checked) => changeGroups([key], checked)} />;
+              return exactGroup(grammarDeck,category,key,cards,card=>card.front);
             })}
           </FilterDisclosure>}
         </FilterDisclosure>;
