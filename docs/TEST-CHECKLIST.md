@@ -81,18 +81,18 @@ Legend: ✅ passed; 🟡 implemented, external configuration/integration test pe
 
 - ✅ Sample CSV parses Front, Back, Category, Rank, and Reverse Prompt.
 - ✅ JSON array imports parse.
-- ✅ XLSX parser and preview path build successfully.
-- ✅ Create/edit metadata, category, card editing/deletion/reordering, publish/unpublish UI builds.
+- ✅ XLSX parser tests passed before removal of the administration UI.
+- Administrator editing and import UI removed.
 - ✅ SQL RLS restricts writes to authenticated `admin_users` members and rejects ordinary-user access by policy inspection.
 - ✅ Administrator authorization hardened to self-visible membership rows; Supabase security advisor reports no findings.
 - ✅ RLS identity checks use initialization plans and administrator command policies do not overlap; no actionable RLS performance warnings remain.
-- 🟡 The owner's Google-linked administrator account is provisioned; the create/upload/preview/publish/open/study/delete-sample integration test remains pending.
+- The owner's database administrator grant remains in place; website administration UI has been retired.
 
 ## Accounts and cloud
 
 - ✅ Email/password, signup, logout, password-reset, and Google OAuth code builds.
 - ✅ Local-first sparse progress and per-mode cloud merge are covered by tests.
-- ✅ Admin protection exists in both UI and RLS.
+- Administrator page removed; database RLS remains in place.
 - ✅ Production frontend is connected with the project's modern browser-safe publishable key.
 - ✅ Production Supabase contains one confirmed email/password account with a recorded sign-in (verified without exposing its identity on 2026-09-05).
 - 🟡 Session persistence, cross-session/device sync, and password reset still require the owner's live browser verification.

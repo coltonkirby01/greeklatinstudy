@@ -61,4 +61,4 @@ Open the production [Account page](https://coltonkirby01.github.io/greeklatinstu
 
 ## Administrator access
 
-Google sign-in creates a normal learner account by design. Administrator access is a separate database grant in `public.admin_users`; this prevents every authenticated user from becoming a deck administrator. Grant it only after confirming the exact account UUID in **Authentication → Users**. Row Level Security remains authoritative even if someone visits `/admin` directly.
+Google sign-in creates a normal learner account by design. Administrator access is a separate database grant in `public.admin_users`; this prevents every authenticated user from becoming a deck administrator. Grant it only after confirming the exact account UUID in **Authentication → Users**. The website no longer exposes an administrator page. Row Level Security remains authoritative for database access.

@@ -17,6 +17,7 @@ for (const file of tracked) {
 }
 
 const retiredPatterns = [
+  ["Administrator route and page", /(?:loadAdminPage|path=["']admin["']|to=["']\/admin["']|pages\/admin-page)/],
   ["Reading route", /(?:loadReadingPage|path=["']reading["']|href:\s*["']\/reading["'])/],
   ["Reading feature code", /features\/reading|reading-page/],
   ["ElevenLabs usage snapshot", /elevenlabs_usage_snapshot|ElevenLabsUsagePanel|elevenlabs-usage-panel/],

@@ -3,7 +3,6 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { SiteLayout } from "./components/site-layout";
 import {
   loadAccountPage,
-  loadAdminPage,
   loadDynamicDeckPage,
   loadGreekPage,
   loadHomePage,
@@ -22,7 +21,6 @@ const ImmersiveReaderPage = lazy(async () => ({ default: (await loadImmersiveRea
 const StatsPage = lazy(async () => ({ default: (await loadStatsPage()).StatsPage }));
 const DynamicDeckPage = lazy(async () => ({ default: (await loadDynamicDeckPage()).DynamicDeckPage }));
 const AccountPage = lazy(async () => ({ default: (await loadAccountPage()).AccountPage }));
-const AdminPage = lazy(async () => ({ default: (await loadAdminPage()).AdminPage }));
 const NotFoundPage = lazy(async () => ({ default: (await loadNotFoundPage()).NotFoundPage }));
 
 function RouteLoading() {
@@ -43,7 +41,6 @@ export function App() {
 <Route path="stats" element={<StatsPage />} />
 <Route path="decks/:slug" element={<DynamicDeckPage />} />
 <Route path="account" element={<AccountPage />} />
-<Route path="admin" element={<AdminPage />} />
 <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

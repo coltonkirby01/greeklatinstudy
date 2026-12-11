@@ -1,6 +1,6 @@
 # Greek & Latin Study
 
-A permanent, maintainable edition of the Greek & Latin Study web application. It preserves the scholarly cream-and-burgundy appearance and active-recall workflow of the original ChatGPT Site while adding a shared flashcard engine, complete Henle grammar data, independent bidirectional learning histories, cloud-ready accounts, deck administration.
+A permanent, maintainable edition of the Greek & Latin Study web application. It preserves the scholarly cream-and-burgundy appearance and active-recall workflow of the original ChatGPT Site while adding a shared flashcard engine, complete Henle grammar data, independent bidirectional learning histories, cloud-ready accounts.
 
 The original ChatGPT Site remains intact. This repository is the source of truth for the GitHub edition.
 
@@ -175,7 +175,7 @@ The migration creates:
 - `review_events` for individual review audit/sync records
 - `admin_users` with self-visible membership checks used directly by administrator-only RLS policies
 
-Every private row policy compares `user_id` to `(select auth.uid())`, allowing Postgres to initialize the identity once per query. Deck/card writes additionally require a matching self-visible row in `admin_users`. The administrator page refusing access is only a usability layer; RLS remains authoritative if someone manually calls an endpoint or visits `/admin`. Supabase's security advisor reports no findings, and its performance advisor reports no actionable RLS warnings after the hardening migrations.
+Every private row policy compares `user_id` to `(select auth.uid())`, allowing Postgres to initialize the identity once per query. Deck/card writes additionally require a matching self-visible row in `admin_users`. The administrator page has been removed; RLS remains authoritative if someone manually calls an endpoint. Supabase's security advisor reports no findings, and its performance advisor reports no actionable RLS warnings after the hardening migrations.
 
 ### Email/password, reset, and Google
 
@@ -189,13 +189,7 @@ Signed-in progress is synchronized through Supabase `user_deck_states` and revie
 
 ## Deck administration and imports
 
-Only a row in `admin_users` grants access. The administrator area can:
-
-- create a deck and edit its title, slug, subject, language, description, reverse behavior, and optional staged-introduction configuration
-- import CSV, XLSX, or JSON and preview the first ten parsed cards before writing
-- append or deliberately replace cards
-- add categories, add/edit/delete individual cards, and move cards up or down
-- publish or unpublish a deck
+The website no longer includes an administrator interface. Existing database administrator grants, published decks, and import utilities remain available in the underlying code and database.
 
 CSV requires `Front` and `Back`. Optional columns are `Category`, `Rank`, `Source`, `Notes`, and `Reverse Prompt`. See `public/sample-deck.csv`. JSON accepts an array or `{ "cards": [...] }`; case-insensitive equivalents of the same field names are recognized. XLSX uses its first sheet and first row as headers.
 

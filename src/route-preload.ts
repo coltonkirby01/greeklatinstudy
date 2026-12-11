@@ -6,7 +6,6 @@ export const loadImmersiveReaderPage = () => import("./pages/immersive-reader-pa
 export const loadStatsPage = () => import("./pages/stats-page");
 export const loadDynamicDeckPage = () => import("./pages/dynamic-deck-page");
 export const loadAccountPage = () => import("./pages/account-page");
-export const loadAdminPage = () => import("./pages/admin-page");
 export const loadNotFoundPage = () => import("./pages/not-found-page");
 
 const routeLoaders: Record<string, () => Promise<unknown>> = {
@@ -17,7 +16,6 @@ const routeLoaders: Record<string, () => Promise<unknown>> = {
   "/immersive-reader": loadImmersiveReaderPage,
   "/stats": loadStatsPage,
   "/account": loadAccountPage,
-  "/admin": loadAdminPage,
 };
 
 export function preloadRoute(href: string) {

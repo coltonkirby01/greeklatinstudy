@@ -26,7 +26,7 @@ function preloadProps(href: string) {
 }
 
 export function SiteLayout() {
-  const { user, isAdmin } = useAuth();
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const initials = user ? accountInitials(user.email, user.user_metadata) : null;
 
@@ -37,7 +37,6 @@ export function SiteLayout() {
         <button type="button" className="mobile-menu-button" aria-label={open ? "Close navigation" : "Open navigation"} aria-expanded={open} onClick={() => setOpen((value) => !value)}>{open ? <X /> : <Menu />}</button>
         <nav className={`main-nav ${open ? "is-open" : ""}`}>
           {primaryNavLinks.map(({ label, href }) => <NavLink key={href} to={href} end={href === "/"} {...preloadProps(href)} onClick={() => setOpen(false)}>{label}</NavLink>)}
-          {isAdmin && <NavLink to="/admin" {...preloadProps("/admin")}>Admin</NavLink>}
         </nav>
         {user ? <NavLink className="identity-link identity-avatar" to="/account" {...preloadProps("/account")} title={user.email ?? "Account"} aria-label={`Account${user.email ? ` for ${user.email}` : ""}`}><span aria-hidden="true">{initials}</span></NavLink> : <NavLink className="identity-link header-sign-in" to="/account" {...preloadProps("/account")}>Sign in</NavLink>}
       </div>

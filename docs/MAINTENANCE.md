@@ -209,14 +209,13 @@ Never regenerate authoritative course data from model memory. Preserve spelling,
 
 ## Administration
 
-`src/pages/admin-page.tsx` and `src/features/decks/` provide private administrator deck management/import tooling. The Admin navigation item is intentionally visible only to authenticated users present in `admin_users`.
-
-Keep heavy admin/import functionality lazy-loaded and out of the initial public bundle.
+The administrator page and navigation item have been removed. Existing custom decks, database grants, row-level security, and shared deck services remain intact.
 
 ## Removed features
 
 The following were deliberately removed and must not be reintroduced by cleanup or copy/paste unless explicitly requested:
 
+- Administrator page, route, and navigation item.
 - Reading/Audio page, route, backend table/bucket, and TTS feature.
 - Local progress-file backup/import UI.
 - ElevenLabs subscription-usage snapshot/admin panel.
