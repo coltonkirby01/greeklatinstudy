@@ -6,9 +6,9 @@ describe("Groton §38 result-to-source cards",()=>{
     const source=JSON.parse(fs.readFileSync("public/data/greek-lesson6-grammar.json","utf8"));
     const cards=lesson6LetterChangeCards(source);
     expect(cards.map(c=>[c.front,c.back])).toEqual([
-      ["ψ","Stem ending in labial\n(π, β, φ) + σ\n\nStem ending in πτ\nπτ + σ"],
+      ["ψ","Stem ending in labial\n(π, β, φ) + σ\n\nStem ending in πτ (τ drops out)\nπτ + σ"],
       ["ξ","Stem ending in palatal\n(κ, γ, χ) + σ\n\nStem ending in ττ\nττ + σ"],
-      ["σ","Stem ending in dental\n(τ, δ, θ) + σ"],
+      ["σ","Stem ending in dental (the dental drops out)\n(τ, δ, θ) + σ"],
     ]);
     expect(cards.every(c=>c.metadata?.audioDisabled===true&&c.metadata?.sourceRef==="Groton 6.38, p. 32")).toBe(true);
     expect(cards.map(c=>c.id)).toEqual(["lesson6-letter-change-psi","lesson6-letter-change-xi","lesson6-letter-change-sigma"]);

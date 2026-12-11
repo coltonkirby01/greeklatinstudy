@@ -271,7 +271,8 @@ export function lesson6LetterChangeCards(source: GreekGrammarSourceCard[]): Stud
     const answers = groups.get(result) ?? [];
     const label = row.label.toLowerCase();
     const stemGroup = letters.includes(",") ? `(${letters})` : letters;
-    answers.push(`Stem ending in ${label}\n${stemGroup} ${suffix}`);
+    const dropout = label === "πτ" ? " (τ drops out)" : label === "dental" ? " (the dental drops out)" : "";
+    answers.push(`Stem ending in ${label}${dropout}\n${stemGroup} ${suffix}`);
     groups.set(result, answers);
   }
   return [...groups].map(([result, answers], index) => ({
