@@ -400,66 +400,26 @@
     "source_ref": "Groton 1.7"
   },
   {
-    "id": "letter-type-labials",
-    "category": "Letter types",
-    "front": "Labials (stops)",
-    "back_title": "π, β, φ",
-    "back": "Stops articulated with the lips; also called labial mutes.",
-    "source_ref": "Groton 1.7"
-  },
-  {
-    "id": "letter-type-dentals",
-    "category": "Letter types",
-    "front": "Dentals (stops)",
-    "back_title": "τ, δ, θ",
-    "back": "Stops articulated at the teeth or dental ridge; also called dental mutes.",
-    "source_ref": "Groton 1.7"
-  },
-  {
-    "id": "letter-type-velars",
-    "category": "Letter types",
-    "front": "Velars (stops)",
-    "back_title": "κ, γ, χ",
-    "back": "Stops articulated at the soft palate; also called gutturals or palatals in traditional grammars.",
-    "source_ref": "Groton 1.7"
-  },
-  {
     "id": "letter-type-unaspirated",
     "category": "Letter types",
-    "front": "Voiceless unaspirated stops",
-    "back_title": "π, τ, κ",
-    "back": "The traditional smooth or voiceless unaspirated mutes.",
-    "source_ref": "Groton 1.3, 1.7 (supplementary classification)"
-  },
-  {
-    "id": "letter-type-voiced",
-    "category": "Letter types",
-    "front": "Voiced stops",
-    "back_title": "β, δ, γ",
-    "back": "The voiced mutes in Classical Attic Greek.",
-    "source_ref": "Groton 1.3, 1.7 (supplementary classification)"
-  },
-  {
-    "id": "letter-type-aspirated",
-    "category": "Letter types",
-    "front": "Voiceless aspirated stops",
-    "back_title": "φ, θ, χ",
-    "back": "The rough or aspirated mutes in Classical Attic Greek.",
+    "front": "Stops by voicing and aspiration",
+    "back_title": "Unaspirated: π, τ, κ\nVoiced: β, δ, γ\nAspirated: φ, θ, χ",
+    "back": "The unaspirated and aspirated series are voiceless in Classical Attic Greek.",
     "source_ref": "Groton 1.3, 1.7 (supplementary classification)"
   },
   {
     "id": "letter-type-stops",
     "category": "Letter types",
-    "front": "Stops (mutes)",
-    "back_title": "π, β, φ · τ, δ, θ · κ, γ, χ",
-    "back": "Labial, dental, and velar series, respectively.",
+    "front": "Stops by place of articulation",
+    "back_title": "Labials: π, β, φ\nDentals: τ, δ, θ\nVelars: κ, γ, χ",
+    "back": "Labial, dental, and velar stops (mutes); velars are also called gutturals.",
     "source_ref": "Groton 1.7"
   },
   {
     "id": "letter-type-sibilant",
     "category": "Letter types",
-    "front": "Simple sibilant",
-    "back_title": "σ (ς)",
+    "front": "Sibilant",
+    "back_title": "σ, ς",
     "back": "Sigma; ς is its word-final form.",
     "source_ref": "Groton 1.7"
   },
@@ -480,26 +440,10 @@
     "source_ref": "Groton 1.4"
   },
   {
-    "id": "letter-type-short",
-    "category": "Letter types",
-    "front": "Always short vowel letters",
-    "back_title": "ε, ο",
-    "back": "Epsilon and omicron.",
-    "source_ref": "Groton 1.4"
-  },
-  {
-    "id": "letter-type-long",
-    "category": "Letter types",
-    "front": "Always long vowel letters",
-    "back_title": "η, ω",
-    "back": "Eta and omega.",
-    "source_ref": "Groton 1.4"
-  },
-  {
     "id": "letter-type-variable",
     "category": "Letter types",
-    "front": "Vowel letters of variable quantity",
-    "back_title": "α, ι, υ",
+    "front": "Vowel quantity",
+    "back_title": "Short: ε, ο\nLong: η, ω\nVariable: α, ι, υ",
     "back": "Alpha, iota, and upsilon can be short or long.",
     "source_ref": "Groton 1.4"
   },

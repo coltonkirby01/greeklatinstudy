@@ -901,8 +901,9 @@ export function GreekPage() {
       }}
       renderBack={(card, copy, source) => {
         if (source.deck.id === decks.foundation.id) {
-          const details = source.direction === "forward" ? card.back.split("\n").slice(1).join("\n") : card.reverseBack?.split("\n").slice(1).join("\n");
-          return <div className="answer-block"><strong className={source.direction === "reverse" ? "greek-front compact-greek" : "greek-answer-title"}>{source.direction === "reverse" ? card.front : String(card.metadata?.backTitle ?? "Answer")}</strong><span className="answer-notes">{details}</span>{card.metadata?.audioDisabled !== true && <GreekCardAudio card={card} />}<GreekSourceFooter card={card} /></div>;
+          const backTitle = String(card.metadata?.backTitle ?? "Answer");
+          const details = source.direction === "forward" ? card.back.slice(backTitle.length + 1) : card.reverseBack?.split("\n").slice(1).join("\n");
+          return <div className="answer-block"><strong className={source.direction === "reverse" ? "greek-front compact-greek" : "greek-answer-title"} style={{ whiteSpace: "pre-line", textAlign: "center" }}>{source.direction === "reverse" ? card.front : backTitle}</strong><span className="answer-notes">{details}</span>{card.metadata?.audioDisabled !== true && <GreekCardAudio card={card} />}<GreekSourceFooter card={card} /></div>;
         }
         if (chartRows(card).length) return <div className="answer-block"><GreekEndingChart card={card} /></div>;
         if (card.metadata?.studySource === "temporal-augment-rule") return <div className="answer-block"><strong className="study-answer" style={{ whiteSpace: "pre-line", textAlign: "center", fontSize: "clamp(1.7rem, 3.3vw, 2.35rem)", lineHeight: 1.6 }}>{copy.answer}</strong>{card.notes && <span className="answer-notes">{card.notes}</span>}<GreekSourceFooter card={card} /></div>;
