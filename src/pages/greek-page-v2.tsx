@@ -70,6 +70,7 @@ const categories = {
   lowercase: "Alphabet — lowercase",
   punctuation: "Punctuation",
   letterTypes: "Letter types",
+  breathings: "Breathings",
   accents: "Accent marks",
 } as const;
 
@@ -78,6 +79,7 @@ const keys = {
   lowercase: "lesson1-lowercase",
   punctuation: "lesson1-punctuation",
   letterTypes: "lesson1-letter-types",
+  breathings: "lesson1-breathings",
   accents: "lesson2-accents",
   lesson3Vocabulary: "lesson3-vocabulary",
   presentActiveIndicativeEndings: "lesson3-present-active-indicative-endings",
@@ -265,7 +267,7 @@ type LessonConfig = {
   categoryByKey: ReadonlyMap<string, string>;
 };
 
-const lesson1Keys = [keys.uppercase, keys.lowercase, keys.punctuation, keys.letterTypes] as const;
+const lesson1Keys = [keys.uppercase, keys.lowercase, keys.punctuation, keys.letterTypes, keys.breathings] as const;
 const alphabetKeys = [keys.uppercase, keys.lowercase] as const;
 const lesson2Keys = [keys.accents] as const;
 
@@ -588,6 +590,7 @@ export function GreekPage() {
       if (card.category === categories.lowercase) return keys.lowercase;
       if (card.category === categories.punctuation) return keys.punctuation;
       if (card.category === categories.letterTypes) return keys.letterTypes;
+      if (card.category === categories.breathings) return keys.breathings;
       if (card.category === categories.accents) return keys.accents;
       return null;
     }
@@ -818,11 +821,16 @@ export function GreekPage() {
         <FilterDisclosure title="Letter types" nested count={countFoundation(categories.letterTypes)} summary={`${decks.foundation.cards.filter(card=>card.category===categories.letterTypes&&exactCardSelected(decks.foundation,card)).length} of ${countFoundation(categories.letterTypes)} selected`} checked={groupSelectionState([keys.letterTypes]).checked} mixed={groupSelectionState([keys.letterTypes]).mixed} onCheckedChange={checked=>changeGroups([keys.letterTypes],checked)}>
           {decks.foundation.cards.filter(card=>card.category===categories.letterTypes).map(card=><FilterCheckbox key={card.id} label={card.front} checked={exactCardSelected(decks.foundation,card)} onChange={checked=>changeExactCard(decks.foundation,card,checked)} />)}
         </FilterDisclosure>
+        <FilterDisclosure title="Breathings" nested count={countFoundation(categories.breathings)} summary={`${decks.foundation.cards.filter(card=>card.category===categories.breathings&&exactCardSelected(decks.foundation,card)).length} of ${countFoundation(categories.breathings)} selected`} checked={groupSelectionState([keys.breathings]).checked} mixed={groupSelectionState([keys.breathings]).mixed} onCheckedChange={checked=>changeGroups([keys.breathings],checked)}>
+          {decks.foundation.cards.filter(card=>card.category===categories.breathings).map(card=><FilterCheckbox key={card.id} label={card.front} checked={exactCardSelected(decks.foundation,card)} onChange={checked=>changeExactCard(decks.foundation,card,checked)} />)}
+        </FilterDisclosure>
         <FilterCheckbox label="Punctuation" count={countFoundation(categories.punctuation)} checked={groupSelectionState([keys.punctuation]).checked} mixed={groupSelectionState([keys.punctuation]).mixed} onChange={(checked) => changeGroups([keys.punctuation], checked)} />
       </FilterDisclosure>
 
       <FilterDisclosure title="Lesson 2" nested summary={`${lesson2State.selectedCount} of ${lesson2Keys.length} groups selected`} checked={lesson2State.checked} mixed={lesson2State.mixed} onCheckedChange={(checked) => changeGroups(lesson2Keys, checked)}>
-        <FilterCheckbox label="Accent marks" count={countFoundation(categories.accents)} checked={groupSelectionState([keys.accents]).checked} mixed={groupSelectionState([keys.accents]).mixed} onChange={(checked) => changeGroups([keys.accents], checked)} />
+        <FilterDisclosure title="Accent marks" nested count={countFoundation(categories.accents)} summary={`${decks.foundation.cards.filter(card=>card.category===categories.accents&&exactCardSelected(decks.foundation,card)).length} of ${countFoundation(categories.accents)} selected`} checked={groupSelectionState([keys.accents]).checked} mixed={groupSelectionState([keys.accents]).mixed} onCheckedChange={checked=>changeGroups([keys.accents],checked)}>
+          {decks.foundation.cards.filter(card=>card.category===categories.accents).map(card=><FilterCheckbox key={card.id} label={card.front} checked={exactCardSelected(decks.foundation,card)} onChange={checked=>changeExactCard(decks.foundation,card,checked)} />)}
+        </FilterDisclosure>
       </FilterDisclosure>
 
       {lessonCardSets.map(({ config, vocabularyDeck, grammarDeck, contractionDeck }) => {
@@ -872,13 +880,14 @@ export function GreekPage() {
       onToggleSavedCard={savedCards.toggleSaved}
       onDeselectCard={excludedCards.exclude}
       renderFront={(card, copy, source) => {
+        if (card.metadata?.textRule && /[A-Za-z]/.test(copy.prompt)) return <span className="study-prompt reverse-text-prompt">{copy.prompt}</span>;
         if (source.direction === "forward" && chartRows(card).length) return <span className="study-prompt reverse-text-prompt">{card.front}</span>;
         return <span className={source.direction === "forward" ? "greek-front" : "study-prompt reverse-text-prompt"}>{copy.prompt}</span>;
       }}
       renderBack={(card, copy, source) => {
         if (source.deck.id === decks.foundation.id) {
           const details = source.direction === "forward" ? card.back.split("\n").slice(1).join("\n") : card.reverseBack?.split("\n").slice(1).join("\n");
-          return <div className="answer-block"><strong className={source.direction === "reverse" ? "greek-front compact-greek" : "greek-answer-title"}>{source.direction === "reverse" ? card.front : String(card.metadata?.backTitle ?? "Answer")}</strong><span className="answer-notes">{details}</span>{sourceRef(card) && <span className="answer-notes">{sourceRef(card)}</span>}<GreekCardAudio card={card} /></div>;
+          return <div className="answer-block"><strong className={source.direction === "reverse" ? "greek-front compact-greek" : "greek-answer-title"}>{source.direction === "reverse" ? card.front : String(card.metadata?.backTitle ?? "Answer")}</strong><span className="answer-notes">{details}</span>{sourceRef(card) && <span className="answer-notes">{sourceRef(card)}</span>}{card.metadata?.audioDisabled !== true && <GreekCardAudio card={card} />}</div>;
         }
         if (chartRows(card).length) return <div className="answer-block"><GreekEndingChart card={card} /></div>;
         if (card.metadata?.studySource === "temporal-augment-rule") return <div className="answer-block"><strong className="study-answer" style={{ whiteSpace: "pre-line", textAlign: "center", fontSize: "clamp(1.7rem, 3.3vw, 2.35rem)", lineHeight: 1.6 }}>{copy.answer}</strong>{card.notes && <span className="answer-notes">{card.notes}</span>}{sourceRef(card) && <span className="answer-notes">{sourceRef(card)}</span>}</div>;

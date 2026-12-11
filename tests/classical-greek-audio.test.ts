@@ -48,9 +48,9 @@ describe("Classical Greek course audio", () => {
   });
 
   it("covers the foundation Greek cards, including non-phonetic symbol cards", () => {
-    const foundation = JSON.parse(fs.readFileSync("public/data/greek-cards.json", "utf8")) as (IdCard & { category: string })[];
+    const foundation = JSON.parse(fs.readFileSync("public/data/greek-cards.json", "utf8")) as (IdCard & { category: string; audio_disabled?: boolean })[];
     for (const card of foundation) {
-      if (card.category === "Letter types") expect(resolveBuiltinGreekAsset(card.id), card.id).toBeNull();
+      if (card.category === "Letter types" || card.audio_disabled) expect(resolveBuiltinGreekAsset(card.id), card.id).toBeNull();
       else expect(resolveBuiltinGreekAsset(card.id), card.id).not.toBeNull();
     }
     expect(resolveBuiltinGreekAsset("punct-4")?.pronunciationSystem).toContain("non-phonetic");

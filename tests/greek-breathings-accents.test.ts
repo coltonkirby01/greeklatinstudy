@@ -1,0 +1,19 @@
+import fs from "node:fs";
+import { describe, expect, it } from "vitest";
+
+describe("Groton foundation breathing and accent cards", () => {
+  it("preserves original marks and adds individually selectable sourced rules", () => {
+    const cards = JSON.parse(fs.readFileSync("public/data/greek-cards.json", "utf8")) as Array<{id:string; category:string; source_ref?:string; audio_disabled?:boolean}>;
+    const breathings = cards.filter(card => card.category === "Breathings");
+    const accents = cards.filter(card => card.id.startsWith("accent-rule-"));
+    expect(breathings).toHaveLength(7);
+    expect(accents).toHaveLength(14);
+    expect(cards.filter(card => /^accent-[123]$/.test(card.id))).toHaveLength(3);
+    expect(new Set(cards.map(card => card.id)).size).toBe(cards.length);
+    expect([...breathings, ...accents].every(card => card.audio_disabled && card.source_ref)).toBe(true);
+    const page = fs.readFileSync("src/pages/greek-page-v2.tsx", "utf8");
+    expect(page).toContain('title="Breathings"');
+    expect(page).toContain('title="Accent marks"');
+    expect(page).toContain('if (card.category === categories.breathings) return keys.breathings');
+  });
+});
