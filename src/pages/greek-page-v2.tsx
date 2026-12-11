@@ -211,7 +211,10 @@ const keys = {
 type KeyValue = (typeof keys)[keyof typeof keys];
 type GreekChartRow = { label: string; cells: string[] };
 
+import { greekGrammarRuleLessons, greekGrammarRuleKey, loadGreekGrammarRulesDeck } from "../data/greek-grammar-rules";
+
 type LoadedDecks = {
+  grammarRules: DeckDefinition;
   foundation: DeckDefinition;
   lesson3Vocabulary: DeckDefinition;
   lesson3Grammar: DeckDefinition;
@@ -447,7 +450,7 @@ const newTestamentVocabularyKeys = NEW_TESTAMENT_FREQUENCY_GROUPS.map((group) =>
 const allVocabularyKeys: string[] = [...lessonVocabularyKeys];
 const allEndingKeys = lessonConfigs.flatMap((config) => [...config.endingKeys]);
 const allContractionKeys = lessonConfigs.flatMap((config) => config.contractionKey ? [config.contractionKey] : []);
-const greekLessonKeys: string[] = [...lesson1Keys, ...lesson2Keys, ...lessonVocabularyKeys, ...allEndingKeys, ...allContractionKeys, keys.lesson6LetterChanges, keys.temporalAugments];
+const greekLessonKeys: string[] = [...lesson1Keys, ...lesson2Keys, ...lessonVocabularyKeys, ...allEndingKeys, ...allContractionKeys, keys.lesson6LetterChanges, keys.temporalAugments, ...greekGrammarRuleLessons.map(greekGrammarRuleKey)];
 const defaultKeys: string[] = [...greekLessonKeys];
 const allKeys: string[] = [...defaultKeys, ...newTestamentVocabularyKeys];
 
@@ -503,6 +506,7 @@ function GreekEndingChart({ card }: { card: StudyCard }) {
       <tbody>{rows.map((row) => <tr key={row.label}><th scope="row">{row.label}</th>{row.cells.map((cell, index) => <td key={`${row.label}-${columns[index] ?? index}`}><strong className="greek-front compact-greek">{cell}</strong></td>)}</tr>)}</tbody>
     </table>
     {card.metadata?.pronunciationText !== undefined && <ClassicalGreekAudio assetId={card.id} label={card.category ?? "Greek endings"} />}
+    {typeof card.metadata?.usageNote === "string" && <span className="answer-notes" style={{whiteSpace:"pre-line"}}>{card.metadata.usageNote}</span>}
     <GreekSourceFooter card={card} />
   </div>;
 }
@@ -515,6 +519,7 @@ function GreekCardAudio({ card }: { card: StudyCard }) {
 function deckList(decks: LoadedDecks) {
   return [
     decks.foundation,
+    decks.grammarRules,
     decks.newTestamentVocabulary,
     ...lessonConfigs.flatMap((config) => [decks[config.vocabularyDeck], ...(config.grammarDeck ? [decks[config.grammarDeck]] : []), ...(config.contractionDeck ? [decks[config.contractionDeck]] : [])]),
   ];
@@ -522,7 +527,8 @@ function deckList(decks: LoadedDecks) {
 
 export function GreekPage() {
   const { value: decks, error } = useAsync(async () => {
-    const [foundation, lesson3Vocabulary, lesson3Grammar, lesson4Vocabulary, lesson4Grammar, lesson5Vocabulary, lesson5Grammar, lesson6Vocabulary, lesson6Grammar, lesson7Vocabulary, lesson7Grammar, lesson8Vocabulary, lesson8Grammar, lesson9Vocabulary, lesson9Grammar, lesson10Vocabulary, lesson10Grammar, lesson11Vocabulary, lesson11Grammar, lesson12Vocabulary, lesson12Grammar, lesson13Vocabulary, lesson13Grammar, lesson14Vocabulary, lesson14Grammar, lesson15Vocabulary, lesson15Contractions, lesson16Vocabulary, lesson16Grammar, lesson17Vocabulary, lesson17Grammar, lesson18Vocabulary, lesson18Grammar, lesson19Vocabulary, lesson19Grammar, lesson20Vocabulary, lesson20Grammar, lesson21Vocabulary, lesson21Grammar, lesson22Vocabulary, lesson22Grammar, lesson23Vocabulary, lesson23Grammar, lesson24Vocabulary, lesson24Grammar, newTestamentVocabulary] = await Promise.all([
+    const [grammarRules, foundation, lesson3Vocabulary, lesson3Grammar, lesson4Vocabulary, lesson4Grammar, lesson5Vocabulary, lesson5Grammar, lesson6Vocabulary, lesson6Grammar, lesson7Vocabulary, lesson7Grammar, lesson8Vocabulary, lesson8Grammar, lesson9Vocabulary, lesson9Grammar, lesson10Vocabulary, lesson10Grammar, lesson11Vocabulary, lesson11Grammar, lesson12Vocabulary, lesson12Grammar, lesson13Vocabulary, lesson13Grammar, lesson14Vocabulary, lesson14Grammar, lesson15Vocabulary, lesson15Contractions, lesson16Vocabulary, lesson16Grammar, lesson17Vocabulary, lesson17Grammar, lesson18Vocabulary, lesson18Grammar, lesson19Vocabulary, lesson19Grammar, lesson20Vocabulary, lesson20Grammar, lesson21Vocabulary, lesson21Grammar, lesson22Vocabulary, lesson22Grammar, lesson23Vocabulary, lesson23Grammar, lesson24Vocabulary, lesson24Grammar, newTestamentVocabulary] = await Promise.all([
+      loadGreekGrammarRulesDeck(),
       loadGreekDeck(),
       loadGreekLesson3VocabularyDeck(), loadGreekLesson3GrammarDeck(),
       loadGreekLesson4VocabularyDeck(), loadGreekLesson4GrammarDeck(),
@@ -548,7 +554,7 @@ export function GreekPage() {
       loadGreekLesson24VocabularyDeck(), loadGreekLesson24GrammarDeck(),
       loadGreekNewTestamentVocabularyDeck(),
     ]);
-    return { foundation, lesson3Vocabulary, lesson3Grammar, lesson4Vocabulary, lesson4Grammar, lesson5Vocabulary, lesson5Grammar, lesson6Vocabulary, lesson6Grammar, lesson7Vocabulary, lesson7Grammar, lesson8Vocabulary, lesson8Grammar, lesson9Vocabulary, lesson9Grammar, lesson10Vocabulary, lesson10Grammar, lesson11Vocabulary, lesson11Grammar, lesson12Vocabulary, lesson12Grammar, lesson13Vocabulary, lesson13Grammar, lesson14Vocabulary, lesson14Grammar, lesson15Vocabulary, lesson15Contractions, lesson16Vocabulary, lesson16Grammar, lesson17Vocabulary, lesson17Grammar, lesson18Vocabulary, lesson18Grammar, lesson19Vocabulary, lesson19Grammar, lesson20Vocabulary, lesson20Grammar, lesson21Vocabulary, lesson21Grammar, lesson22Vocabulary, lesson22Grammar, lesson23Vocabulary, lesson23Grammar, lesson24Vocabulary, lesson24Grammar, newTestamentVocabulary } satisfies LoadedDecks;
+    return { grammarRules, foundation, lesson3Vocabulary, lesson3Grammar, lesson4Vocabulary, lesson4Grammar, lesson5Vocabulary, lesson5Grammar, lesson6Vocabulary, lesson6Grammar, lesson7Vocabulary, lesson7Grammar, lesson8Vocabulary, lesson8Grammar, lesson9Vocabulary, lesson9Grammar, lesson10Vocabulary, lesson10Grammar, lesson11Vocabulary, lesson11Grammar, lesson12Vocabulary, lesson12Grammar, lesson13Vocabulary, lesson13Grammar, lesson14Vocabulary, lesson14Grammar, lesson15Vocabulary, lesson15Contractions, lesson16Vocabulary, lesson16Grammar, lesson17Vocabulary, lesson17Grammar, lesson18Vocabulary, lesson18Grammar, lesson19Vocabulary, lesson19Grammar, lesson20Vocabulary, lesson20Grammar, lesson21Vocabulary, lesson21Grammar, lesson22Vocabulary, lesson22Grammar, lesson23Vocabulary, lesson23Grammar, lesson24Vocabulary, lesson24Grammar, newTestamentVocabulary } satisfies LoadedDecks;
   }, []);
   const { user } = useAuth();
   const savedCards = useSavedCards("greek", user);
@@ -594,6 +600,7 @@ export function GreekPage() {
 
   function groupKeyForCard(sourceDeck: DeckDefinition, card: StudyCard) {
     if (!decks) return null;
+    if (sourceDeck.id === decks.grammarRules.id) return greekGrammarRuleKey(Number(card.metadata?.lesson));
     if (sourceDeck.id === decks.foundation.id) {
       if (card.category === categories.uppercase) return keys.uppercase;
       if (card.category === categories.lowercase) return keys.lowercase;
@@ -735,6 +742,8 @@ export function GreekPage() {
       if (grammarDeck && endingCards.length) next.push({ id: `lesson${config.lesson}-endings`, label: `Lesson ${config.lesson} endings`, deck: grammarDeck, cards: endingCards, studyKey: "forward", direction: "forward" });
       if (contractionDeck && contractionCards.length) next.push({ id: `lesson${config.lesson}-contractions`, label: `Lesson ${config.lesson} contractions`, deck: contractionDeck, cards: contractionCards, studyKey: "forward", direction: "forward" });
     }
+    const selectedRules = decks.grammarRules.cards.filter(card => selected.has(greekGrammarRuleKey(Number(card.metadata?.lesson))) && !excludedCards.refs.has(savedCardRef(decks.grammarRules.id, card.id)));
+    if (selectedRules.length) next.push({ id: "quiz-grammar-rules", label: "Grammar rules", deck: decks.grammarRules, cards: selectedRules, studyKey: "forward", direction: "forward" });
     if (newTestamentCards.length) next.push({ id: "new-testament-vocabulary", label: "New Testament Vocab (Kubo)", deck: decks.newTestamentVocabulary, cards: newTestamentCards, studyKey: direction, direction });
     if (translationVocab.source) next.push(translationVocab.source);
 
@@ -755,11 +764,12 @@ export function GreekPage() {
         if (grammarDeck) appendSaved(`saved-lesson${config.lesson}-endings`, grammarDeck, "forward", "forward", (card) => Boolean(keyForCategory(config.categoryByKey, card.category)));
         if (contractionDeck) appendSaved(`saved-lesson${config.lesson}-contractions`, contractionDeck, "forward", "forward", () => true);
       }
+      appendSaved("saved-quiz-grammar-rules", decks.grammarRules, "forward", "forward", () => true);
       appendSaved("saved-new-testament-vocabulary", decks.newTestamentVocabulary, direction, direction, () => true);
       appendSaved("saved-translation-helper-vocab", translationVocab.deck, direction, direction, () => true);
     }
     return next;
-  }, [decks, direction, excludedCards.refs, foundationCards, includeSavedCards, lessonCardSets, newTestamentCards, savedCards.refs, translationVocab.deck, translationVocab.source]);
+  }, [decks, direction, excludedCards.refs, foundationCards, includeSavedCards, lessonCardSets, newTestamentCards, savedCards.refs, selected, translationVocab.deck, translationVocab.source]);
 
   const selectedCards = useMemo(() => sources.flatMap((source) => source.cards), [sources]);
   const currentlySelectedItems = useMemo<SelectedCardPanelItem[]>(() => {
@@ -876,7 +886,9 @@ export function GreekPage() {
       </FilterDisclosure>
 
       {lessonCardSets.map(({ config, vocabularyDeck, grammarDeck, contractionDeck }) => {
-        const lessonKeys = [config.vocabularyKey, ...config.endingKeys, ...(config.contractionKey ? [config.contractionKey] : []), ...(config.lesson === 6 ? [keys.lesson6LetterChanges] : []), ...(config.lesson === 10 ? [keys.temporalAugments] : [])];
+        const ruleCards = decks.grammarRules.cards.filter(card => card.metadata?.lesson === config.lesson);
+        const ruleKey = greekGrammarRuleKey(config.lesson);
+        const lessonKeys = [config.vocabularyKey, ...(ruleCards.length ? [ruleKey] : []), ...config.endingKeys, ...(config.contractionKey ? [config.contractionKey] : []), ...(config.lesson === 6 ? [keys.lesson6LetterChanges] : []), ...(config.lesson === 10 ? [keys.temporalAugments] : [])];
         const lessonState = groupSelectionState(lessonKeys);
         const vocabularySelection = groupSelectionState([config.vocabularyKey]);
         const endingState = groupSelectionState(config.endingKeys);
@@ -888,6 +900,7 @@ export function GreekPage() {
             {vocabularyDeck.cards.map((card) => <FilterCheckbox key={card.id} label={`#${card.rank} · ${card.front} — ${oneWordVocabularyGloss(card.back)}`} checked={exactCardSelected(vocabularyDeck, card)} onChange={(checked) => changeExactCard(vocabularyDeck, card, checked)} />)}
           </FilterDisclosure>
 
+          {ruleCards.length > 0 && exactGroup(decks.grammarRules, "Grammar rules", ruleKey, ruleCards, card => card.front)}
           {config.contractionKey && contractionDeck && contractionState && <FilterDisclosure title="Contractions" summary={`${selectedContractionsCount} of ${contractionDeck.cards.length} cards selected`} count={contractionDeck.cards.length} nested checked={contractionState.checked} mixed={contractionState.mixed} onCheckedChange={(checked) => changeGroups([config.contractionKey!], checked)}>
             {contractionDeck.cards.map((card) => <FilterCheckbox key={card.id} label={`#${card.rank} · ${card.front}`} checked={exactCardSelected(contractionDeck, card)} onChange={(checked) => changeExactCard(contractionDeck, card, checked)} />)}
           </FilterDisclosure>}
@@ -924,6 +937,7 @@ export function GreekPage() {
         return <span className={source.direction === "forward" ? "greek-front" : "study-prompt reverse-text-prompt"}>{copy.prompt}</span>;
       }}
       renderBack={(card, copy, source) => {
+        if (card.metadata?.studySource === "quiz-grammar-rule") return <div className="answer-block"><div className="study-answer" style={{whiteSpace:"pre-line",fontSize:"clamp(1rem, 2vw, 1.3rem)",lineHeight:1.65,textAlign:"left"}}>{copy.answer}</div><GreekSourceFooter card={card} /></div>;
         if (source.deck.id === decks.foundation.id) {
           const backTitle = String(card.metadata?.backTitle ?? "Answer");
           const details = source.direction === "forward" ? card.back.slice(backTitle.length + 1) : card.reverseBack?.split("\n").slice(1).join("\n");
@@ -932,7 +946,7 @@ export function GreekPage() {
         if (chartRows(card).length) return <div className="answer-block"><GreekEndingChart card={card} /></div>;
         if (card.metadata?.studySource === "temporal-augment-rule") return <div className="answer-block"><strong className="study-answer" style={{ whiteSpace: "pre-line", textAlign: "center", fontSize: "clamp(1.7rem, 3.3vw, 2.35rem)", lineHeight: 1.6 }}>{copy.answer}</strong>{card.notes && <span className="answer-notes">{card.notes}</span>}<GreekSourceFooter card={card} /></div>;
         if (card.metadata?.studySource === "letter-change-rule") return <div className="answer-block">{copy.answer.split("\n\n").map(group => { const [heading, ...lines] = group.split("\n"); return <div key={heading} style={{ display: "grid", gap: ".3rem", marginBlock: ".4rem" }}><span className="answer-notes" style={{ fontWeight: 600 }}>{heading}</span><strong className="study-answer" style={{ whiteSpace: "pre-line", fontSize: "clamp(1.7rem, 3.3vw, 2.35rem)", lineHeight: 1.35 }}>{lines.join("\n")}</strong></div>; })}<GreekSourceFooter card={card} /></div>;
-        if (source.deck.id === decks.lesson15Contractions.id) return <div className="answer-block"><strong className="study-answer" style={{ whiteSpace: "pre-line", fontSize: "clamp(1.7rem, 3.3vw, 2.35rem)", lineHeight: 1.6 }}>{copy.answer}</strong><GreekSourceFooter card={card} /></div>;
+        if (source.deck.id === decks.lesson15Contractions.id) return <div className="answer-block"><strong className="study-answer" style={{ whiteSpace: "pre-line", fontSize: "clamp(1.7rem, 3.3vw, 2.35rem)", lineHeight: 1.6 }}>{copy.answer}</strong>{card.notes && <span className="answer-notes" style={{whiteSpace:"pre-line"}}>{card.notes}</span>}<GreekSourceFooter card={card} /></div>;
         return <div className="answer-block"><strong className={source.direction === "reverse" ? "greek-front compact-greek" : "study-answer"}>{copy.answer}</strong>{card.notes && <span className="answer-notes">{card.notes}</span>}{card.metadata?.audioDisabled !== true && <GreekCardAudio card={card} />}<GreekSourceFooter card={card} /></div>;
       }}
     /></SelectedCardsProvider> : <div className="study-loading panel-surface"><span className="loading-mark">α</span><p>Preparing Greek…</p></div>}

@@ -21,6 +21,7 @@ type GreekContractionSourceCard = {
   id: string;
   result: string;
   combinations: string[];
+  note?: string;
   source_ref: string;
 };
 
@@ -40,6 +41,7 @@ type GreekGrammarSourceCard = {
   rows: Array<{ label: string; cells: string[] }>;
   source_ref?: string;
   accent_note?: string;
+  usage_note?: string;
 };
 
 const assetUrl = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\//, "")}`;
@@ -121,6 +123,7 @@ function lesson15ContractionsDeck(source: GreekContractionSourceCard[]): DeckDef
     front: entry.result,
     back: entry.combinations.join("\n"),
     category: "Contractions Found in Contract Verbs",
+    notes: entry.note,
     rank: index + 1,
     source: "From Alpha to Omega, Lesson 15",
     metadata: {
@@ -167,6 +170,7 @@ function grammarDeck(lesson: GrotonLesson, source: GreekGrammarSourceCard[]): De
         rowHeaderLabel: (lesson === 18 || lesson === 20 || lesson === 22 || (lesson === 19 && card.category.startsWith("Second Aorist"))) ? (card.columns.length === 1 ? "Form" : "Person") : lesson === 9 || lesson >= 13 ? "Case" : card.columns.length === 1 ? "Form" : "Person",
         pronunciationText: greekLesson3ParadigmSpeechText(chartRows),
         accentNote: card.accent_note,
+        usageNote: card.usage_note,
         sourceRef: card.source_ref ?? `Groton Lesson ${lesson}`,
       },
     };

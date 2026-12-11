@@ -21,7 +21,7 @@ function lemma(entry:Vocabulary) {
 
 describe("Greek vocabulary audio pronunciation conventions",()=>{
   it("pronounces every principal part of every verb card, in order, with a pause between slots",()=>{
-    expect(verbs).toHaveLength(45);
+    expect(verbs).toHaveLength(46);
     for(const card of verbs) {
       const asset=resolveBuiltinGreekAsset(card.id);
       expect(asset,card.id).not.toBeNull();

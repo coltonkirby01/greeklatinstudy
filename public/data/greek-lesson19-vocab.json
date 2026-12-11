@@ -90,5 +90,14 @@
     "part_of_speech": "preposition",
     "lesson": 19,
     "source_ref": "Groton 19.118, pp. 119–120"
+  },
+  {
+    "id": "lesson19-v12",
+    "greek": "συλλαμβάνω, συλλήψομαι, συνέλαβον",
+    "meaning": "take together, collect, seize, arrest; assist",
+    "part_of_speech": "verb",
+    "lesson": 19,
+    "source_ref": "Groton 19.118 (lesson association); supplementary vocabulary from Greek I Quiz 11",
+    "third_principal_part": "συνέλαβον"
   }
 ]

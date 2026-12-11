@@ -68,12 +68,12 @@ const fourth: Record<string,string>={
   "lesson20-v1":"ἐζήτηκα",
   "lesson20-v2":"ἔρριφα",
 };
-const withoutFourth=["lesson3-v6","lesson6-v4","lesson12-v1","lesson15-v3"] as const;
+const withoutFourth=["lesson3-v6","lesson6-v4","lesson12-v1","lesson15-v3","lesson19-v12"] as const;
 
 describe("Groton verb principal-parts completeness through Lesson 20",()=>{
-  it("audits exactly 45 distinct verb cards, with 41 fourth parts and only four source-supported omissions",()=>{
-    expect(verbs).toHaveLength(45);
-    expect(new Set(verbs.map(x=>x.id)).size).toBe(45);
+  it("audits 46 distinct verb cards, with 41 fourth parts and five source-supported omissions",()=>{
+    expect(verbs).toHaveLength(46);
+    expect(new Set(verbs.map(x=>x.id)).size).toBe(46);
     expect(Object.keys(fourth)).toHaveLength(41);
     expect(verbs.filter(x=>!x.fourth_principal_part).map(x=>x.id).sort()).toEqual([...withoutFourth].sort());
     expect(verbs.filter(x=>!x.third_principal_part).map(x=>x.id)).toEqual(["lesson12-v1"]);

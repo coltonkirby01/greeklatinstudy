@@ -35,11 +35,11 @@ function grammarDeck(): DeckDefinition {
 }
 
 describe("Groton Lesson 19: second aorist and reflexive pronouns", () => {
-  it("has eleven unique, ordered vocabulary cards, including both new verb principal parts", () => {
-    expect(vocab).toHaveLength(11);
-    expect(vocab.map((x) => x.id)).toEqual(Array.from({ length: 11 }, (_, i) => "lesson19-v" + (i+1)));
+  it("has twelve unique, ordered vocabulary cards, including the supplementary quiz verb", () => {
+    expect(vocab).toHaveLength(12);
+    expect(vocab.map((x) => x.id)).toEqual(Array.from({ length: 12 }, (_, i) => "lesson19-v" + (i+1)));
     expect(vocab.map((x) => x.part_of_speech)).toEqual([
-      "verb", "verb", "noun", "pronoun", "pronoun", "pronoun", "pronoun", "pronoun", "adjective", "preposition", "preposition",
+      "verb", "verb", "noun", "pronoun", "pronoun", "pronoun", "pronoun", "pronoun", "adjective", "preposition", "preposition", "verb",
     ]);
     expect(vocab[0].greek).toBe("λαμβάνω, λήψομαι, ἔλαβον, εἴληφα");
     expect(vocab[1].greek).toBe("μένω, μενῶ, ἔμεινα, μεμένηκα");

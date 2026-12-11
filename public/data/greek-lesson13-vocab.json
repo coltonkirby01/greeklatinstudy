@@ -28,7 +28,7 @@
   {
     "id": "lesson13-v4",
     "greek": "ἐκεῖνος, -η, -ο",
-    "meaning": "that, those; the former or well-known person or thing",
+    "meaning": "that, those; the former or well-known person or thing; distant reference to that",
     "part_of_speech": "demonstrative",
     "lesson": 13,
     "source_ref": "Groton 13.85"
@@ -36,7 +36,7 @@
   {
     "id": "lesson13-v5",
     "greek": "ὅδε, ἥδε, τόδε",
-    "meaning": "this, these; the following",
+    "meaning": "this, these; the following; stronger/immediate reference to this",
     "part_of_speech": "demonstrative",
     "lesson": 13,
     "source_ref": "Groton 13.85"
@@ -44,7 +44,7 @@
   {
     "id": "lesson13-v6",
     "greek": "οὗτος, αὕτη, τοῦτο",
-    "meaning": "this, that, these, those; the latter, the previously mentioned",
+    "meaning": "this, that, these, those; the latter, the previously mentioned; weaker or contextual reference to this",
     "part_of_speech": "demonstrative",
     "lesson": 13,
     "source_ref": "Groton 13.85"

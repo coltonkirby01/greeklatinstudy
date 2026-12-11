@@ -15,6 +15,7 @@ export const lesson19VocabularyAudio: Readonly<Record<string, { label: string; g
   "lesson19-v9": { label: "αἴτιος, -ᾱ, -ον", greek: "αἴτιος, αἰτίᾱ, αἴτιον" },
   "lesson19-v10": { label: "μετά (μετ᾽, μεθ᾽) (+ gen., acc.)", greek: "μετά" },
   "lesson19-v11": { label: "σύν (+ dat.)", greek: "σύν" },
+  "lesson19-v12": { label: "συλλαμβάνω, συλλήψομαι, συνέλαβον", greek: "συλλαμβάνω, συλλήψομαι, συνέλαβον" },
 };
 
 // Following previous lessons, pronounce complete charts column by column.
