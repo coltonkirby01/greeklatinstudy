@@ -271,8 +271,10 @@ export function lesson6LetterChangeCards(source: GreekGrammarSourceCard[]): Stud
     const answers = groups.get(result) ?? [];
     const label = row.label.toLowerCase();
     const stemGroup = letters.includes(",") ? `(${letters})` : letters;
-    const dropout = label === "πτ" ? " (τ drops out)" : label === "dental" ? " (the dental drops out)" : "";
-    answers.push(`Stem ending in ${label}${dropout}\n${stemGroup} ${suffix}`);
+    // Groton §38, p. 32 gives the intermediate combinations explicitly.
+    const explanation = label === "πτ" ? " = πτσ (τ drops out); π + σ" : label === "dental" ? " = σσ (one σ drops out)" : "";
+    const heading = ["labial", "palatal", "dental"].includes(label) ? `a ${label}` : label;
+    answers.push(`Stem ending in ${heading}\n${stemGroup} ${suffix}${explanation}`);
     groups.set(result, answers);
   }
   return [...groups].map(([result, answers], index) => ({
