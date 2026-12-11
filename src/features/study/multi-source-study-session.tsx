@@ -143,6 +143,8 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
   const shuffleCycleRef = useRef(emptyShuffleCycle());
   const recentCandidateKeysRef = useRef<string[]>([]);
   const clickPausedTimerRef = useRef(false);
+  // Explicit consent to start is local to this mounted study page, not a saved preference.
+  const visitStartedRef = useRef(false);
   const visitStartedAtRef = useRef(Date.now());
   const forcedNextRef = useRef<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -409,7 +411,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
     }
     if (markedFlashRun) return;
     resetUi(); setLastTransaction(null); setWarmup(null);
-    if (!internalSelectionChange) setStartGateOpen(selectionMode !== "shuffle");
+    if (!internalSelectionChange) setStartGateOpen(!visitStartedRef.current || selectionMode !== "shuffle");
     if (retained) {
       if (selectionMode === "shuffle") shuffleCycleRef.current = reconcileShuffleCycle(
         regularCandidates().map(candidateKey), shuffleCycleRef.current, candidateKey(retained),
@@ -491,7 +493,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
       setNotice("Confusables: reviews selected cards with similar original-language forms or overlapping English meanings. Existing grades and progress are preserved.");
     }
     if (!current) return;
-    resetUi(); setStartGateOpen(next !== "shuffle");
+    resetUi(); setStartGateOpen(!visitStartedRef.current || next !== "shuffle");
     const selected = chooseNext(current, next, Boolean(warmup));
     if (selected) present(selected);
   }
@@ -558,10 +560,16 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
     if (selected) present(selected);
     setNotice("New session started. Card priorities still use your full long-term history.");
   }
+  function startTiming() {
+    if (!ready || !current || markedFlashComplete) return;
+    visitStartedRef.current = true;
+    setStartGateOpen(false);
+  }
+
   function startWarmup() {
     if (!current || markedFlashRun) return;
     const meta = { ...makeCustomSession(), remaining: WARMUP_CARDS, total: WARMUP_CARDS };
-    setWarmup(meta); setLastTransaction(null); resetUi(); setStartGateOpen(false);
+    setWarmup(meta); setLastTransaction(null); resetUi(); startTiming();
     const selected = chooseNext(current, "adaptive", true);
     if (selected) present(selected);
     setNotice("Personalized warm-up started: five high-priority cards before the ranked session.");
@@ -686,7 +694,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
     setMarkedFlashComplete(false);
     setLastTransaction(null);
     resetUi();
-    setStartGateOpen(selectionMode !== "shuffle");
+    setStartGateOpen(!visitStartedRef.current || selectionMode !== "shuffle");
     const selected = chooseNext(current, selectionMode, false, pool);
     if (selected) present(selected);
     setNotice("Returned to the original selected study pool.");
@@ -716,7 +724,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
 
   useEffect(() => {
     function keydown(event: KeyboardEvent) {
-      if (markedFlashComplete) return;
+      if (!ready || !current || markedFlashComplete) return;
       const target = event.target as HTMLElement | null;
       const typingTarget = Boolean(target?.closest("input, textarea, select, [contenteditable='true'], [role='textbox'], [role='listbox']"));
       const controlsTarget = Boolean(target?.closest(".session-toolbar, .study-start-card"));
@@ -737,7 +745,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
       }
       const shortcut = studyShortcut({ key: event.key, startGateOpen, revealed, result, difficulty, typingTarget, controlsTarget });
       if (!shortcut) return;
-      if (shortcut.type === "start") { event.preventDefault(); setStartGateOpen(false); return; }
+      if (shortcut.type === "start") { event.preventDefault(); startTiming(); return; }
       if (shortcut.type === "pause") { event.preventDefault(); setStartGateOpen(true); return; }
       if (shortcut.type === "reveal") { event.preventDefault(); reveal(); return; }
       if (shortcut.type === "flip") { event.preventDefault(); toggleReviewFace(); return; }
@@ -777,12 +785,12 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
   return <>
     <div className="study-grid" data-testid="study-session" data-study-key={current.source.studyKey}>
       <section className={`study-panel panel-surface ${gated ? "is-gated" : ""}`} aria-label={`${deck.title} study card`}>
-        {gated && <StudyStartGate onStart={() => setStartGateOpen(false)} onWarmup={markedFlashRun ? undefined : startWarmup} />}
+        {gated && <StudyStartGate onStart={startTiming} onWarmup={markedFlashRun ? undefined : startWarmup} />}
         <div className="study-toolbar session-toolbar">
           <div className="toolbar-control-group">
             <div className="toolbar-timer" aria-label={`Front-card response time ${displayedTimer} seconds`}>
               <span className="toolbar-timer-value">{displayedTimer}</span>
-              <button type="button" className="toolbar-timer-toggle" data-study-control="timer" onClick={() => setStartGateOpen(startGateOpen ? false : true)} disabled={timerToggleDisabled} aria-label={startGateOpen ? "Play timer" : "Pause timer"} title={startGateOpen ? "Play timer" : "Pause timer"}>{startGateOpen ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}</button>
+              <button type="button" className="toolbar-timer-toggle" data-study-control="timer" onClick={() => { if (startGateOpen) startTiming(); else setStartGateOpen(true); }} disabled={timerToggleDisabled} aria-label={startGateOpen ? "Play timer" : "Pause timer"} title={startGateOpen ? "Play timer" : "Pause timer"}>{startGateOpen ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}</button>
             </div>
             <label className="compact-select-label"><span className="sr-only">Card order</span><select data-study-control="card-order" value={selectionMode} disabled={Boolean(markedFlashRun)} onChange={(event) => changeOrder(event.target.value as SelectionMode)}><option value="adaptive">Adaptive</option><option value="sequential">Sequential</option><option value="shuffle">Shuffle</option><option value="confusables" disabled={confusableCardCount < 2}>Confusables ({confusableCardCount})</option></select></label>
             {selectionMode === "adaptive" ? <label className="compact-select-label"><span className="sr-only">Adaptive repetition strength</span><select value={adaptiveStrength} disabled={Boolean(markedFlashRun)} onChange={(event) => setAdaptiveStrength(Number(event.target.value) as AdaptiveStrength)}><option value={1}>1: Diverse</option><option value={2}>2: Standard</option><option value={3}>3: Concentrated</option></select></label> : <span aria-hidden="true" />}

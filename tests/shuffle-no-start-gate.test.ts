@@ -20,10 +20,14 @@ describe("continuous Greek/Latin study orders without a round-completion gate", 
     expect(controller).toContain("nextSequentialIndex(candidates.length, currentIndex)");
   });
 
-  it("still uses the independent Shuffle cycle and starts Shuffle immediately", () => {
+  it("still uses the independent Shuffle cycle but requires an explicit initial Start", () => {
     expect(controller).toContain("nextShuffleKey([...byKey.keys()], shuffleCycleRef.current");
-    expect(controller).toContain('resetUi(); setStartGateOpen(next !== "shuffle");');
-    expect(controller).toContain('if (!internalSelectionChange) setStartGateOpen(selectionMode !== "shuffle");');
+    expect(controller).toContain('resetUi(); setStartGateOpen(!visitStartedRef.current || next !== "shuffle");');
+    expect(controller).toContain('if (!internalSelectionChange) setStartGateOpen(!visitStartedRef.current || selectionMode !== "shuffle");');
+    expect(controller).toContain('const visitStartedRef = useRef(false);');
+    expect(controller).toContain('visitStartedRef.current = true;');
+    expect(controller).toContain('if (!ready || !current || markedFlashComplete) return;');
+    expect(controller).toContain('if (shortcut.type === "start") { event.preventDefault(); startTiming(); return; }');
   });
 
   it("lets Skip and Back navigate while Shuffle is running without triggering the document click pause", () => {
@@ -34,8 +38,8 @@ describe("continuous Greek/Latin study orders without a round-completion gate", 
   });
 
   it("keeps the pause/Start gate and separate Ever wrong flash-completion choices", () => {
-    expect(controller).toContain('<StudyStartGate onStart={() => setStartGateOpen(false)}');
-    expect(controller).toContain('onClick={() => setStartGateOpen(startGateOpen ? false : true)}');
+    expect(controller).toContain('<StudyStartGate onStart={startTiming}');
+    expect(controller).toContain('onClick={() => { if (startGateOpen) startTiming(); else setStartGateOpen(true); }}');
     expect(controller).toContain("Reflash all (");
     expect(controller).toContain("Reflash wrong again (");
     expect(controller).toContain("Return to main deck");
