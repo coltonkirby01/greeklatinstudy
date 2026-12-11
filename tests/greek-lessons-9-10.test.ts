@@ -129,6 +129,9 @@ describe("Groton Lessons 9–10 expansion", () => {
       const activePage = fs.readFileSync("src/pages/greek-page-v2.tsx", "utf8");
       expect(activePage).toContain('endingKeys: [keys.imperfectActiveIndicativeEndings, keys.temporalAugments]');
       expect(activePage).toContain('[keys.temporalAugments, "Temporal Augments"]');
+      expect(activePage).toContain("if (cards.length > 1)");
+      expect(activePage).toContain("exactCardSelected(grammarDeck, card)");
+      expect(activePage).toContain("changeExactCard(grammarDeck, card, checked)");
     } finally { vi.unstubAllGlobals(); }
   });
 

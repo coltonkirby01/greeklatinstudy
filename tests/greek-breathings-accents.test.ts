@@ -15,5 +15,9 @@ describe("Groton foundation breathing and accent cards", () => {
     expect(page).toContain('title="Breathings"');
     expect(page).toContain('title="Accent marks"');
     expect(page).toContain('if (card.category === categories.breathings) return keys.breathings');
+    for (const category of ["breathings", "accents"]) {
+      expect(page).toContain(`card.category===categories.${category}).map(card=><FilterCheckbox`);
+    }
+    expect(fs.readFileSync("src/data/builtin-decks.ts", "utf8")).toContain('fetchText("data/greek-cards.json", "no-store")');
   });
 });
