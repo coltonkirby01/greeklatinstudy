@@ -94,6 +94,7 @@ const keys = {
   lesson6Vocabulary: "lesson6-vocabulary",
   futureActiveIndicativeEndings: "lesson6-future-active-indicative-endings",
   futureActiveInfinitiveEndings: "lesson6-future-active-infinitive-endings",
+  lesson6LetterChanges: "lesson6-letter-changes",
   lesson7Vocabulary: "lesson7-vocabulary",
   secondDeclensionMasculineEndings: "lesson7-second-declension-masculine-endings",
   masculineArticleSingular: "lesson7-masculine-article-singular",
@@ -286,6 +287,7 @@ const lesson5CategoryByKey = new Map<string, string>([
 const lesson6CategoryByKey = new Map<string, string>([
   [keys.futureActiveIndicativeEndings, "Future Active Indicative Endings"],
   [keys.futureActiveInfinitiveEndings, "Future Active Infinitive Endings"],
+  [keys.lesson6LetterChanges, "Letter Change Results"],
 ]);
 const lesson7CategoryByKey = new Map<string, string>([
   [keys.secondDeclensionMasculineEndings, "Second Declension Masculine Endings"],
@@ -439,7 +441,7 @@ const newTestamentVocabularyKeys = NEW_TESTAMENT_FREQUENCY_GROUPS.map((group) =>
 const allVocabularyKeys: string[] = [...lessonVocabularyKeys];
 const allEndingKeys = lessonConfigs.flatMap((config) => [...config.endingKeys]);
 const allContractionKeys = lessonConfigs.flatMap((config) => config.contractionKey ? [config.contractionKey] : []);
-const greekLessonKeys: string[] = [...lesson1Keys, ...lesson2Keys, ...lessonVocabularyKeys, ...allEndingKeys, ...allContractionKeys];
+const greekLessonKeys: string[] = [...lesson1Keys, ...lesson2Keys, ...lessonVocabularyKeys, ...allEndingKeys, ...allContractionKeys, keys.lesson6LetterChanges];
 const defaultKeys: string[] = [...greekLessonKeys];
 const allKeys: string[] = [...defaultKeys, ...newTestamentVocabularyKeys];
 
@@ -824,7 +826,7 @@ export function GreekPage() {
       </FilterDisclosure>
 
       {lessonCardSets.map(({ config, vocabularyDeck, grammarDeck, contractionDeck }) => {
-        const lessonKeys = [config.vocabularyKey, ...config.endingKeys, ...(config.contractionKey ? [config.contractionKey] : [])];
+        const lessonKeys = [config.vocabularyKey, ...config.endingKeys, ...(config.contractionKey ? [config.contractionKey] : []), ...(config.lesson === 6 ? [keys.lesson6LetterChanges] : [])];
         const lessonState = groupSelectionState(lessonKeys);
         const vocabularySelection = groupSelectionState([config.vocabularyKey]);
         const endingState = groupSelectionState(config.endingKeys);
@@ -840,6 +842,9 @@ export function GreekPage() {
             {contractionDeck.cards.map((card) => <FilterCheckbox key={card.id} label={`#${card.rank} · ${card.front}`} checked={exactCardSelected(contractionDeck, card)} onChange={(checked) => changeExactCard(contractionDeck, card, checked)} />)}
           </FilterDisclosure>}
 
+          {config.lesson === 6 && grammarDeck && <FilterDisclosure title="Letter Changes" nested count={grammarDeck.cards.filter(card => card.category === "Letter Change Results").length} summary={`${grammarDeck.cards.filter(card => card.category === "Letter Change Results" && exactCardSelected(grammarDeck, card)).length} of 3 selected`} checked={groupSelectionState([keys.lesson6LetterChanges]).checked} mixed={groupSelectionState([keys.lesson6LetterChanges]).mixed} onCheckedChange={checked => changeGroups([keys.lesson6LetterChanges], checked)}>
+            {grammarDeck.cards.filter(card => card.category === "Letter Change Results").map(card => <FilterCheckbox key={card.id} label={card.front} checked={exactCardSelected(grammarDeck, card)} onChange={checked => changeExactCard(grammarDeck, card, checked)} />)}
+          </FilterDisclosure>}
           {config.endingKeys.length > 0 && grammarDeck && <FilterDisclosure title={config.lesson === 19 ? "Endings & Pronoun Forms" : config.lesson === 21 ? "Pronoun Forms" : config.lesson === 23 ? "Relative Pronoun & πᾶς Forms" : "Endings"} summary={`${endingState.selectedCount} of ${config.endingKeys.length} selected`} count={config.endingKeys.length} nested checked={endingState.checked} mixed={endingState.mixed} onCheckedChange={(checked) => changeGroups(config.endingKeys, checked)}>
             {config.endingKeys.map((key) => {
               const category = config.categoryByKey.get(key)!;
@@ -876,7 +881,7 @@ export function GreekPage() {
           return <div className="answer-block"><strong className={source.direction === "reverse" ? "greek-front compact-greek" : "greek-answer-title"}>{source.direction === "reverse" ? card.front : String(card.metadata?.backTitle ?? "Answer")}</strong><span className="answer-notes">{details}</span>{sourceRef(card) && <span className="answer-notes">{sourceRef(card)}</span>}<GreekCardAudio card={card} /></div>;
         }
         if (chartRows(card).length) return <div className="answer-block"><GreekEndingChart card={card} /></div>;
-        if (source.deck.id === decks.lesson15Contractions.id || card.metadata?.studySource === "temporal-augment-rule") return <div className="answer-block"><strong className="study-answer" style={{ whiteSpace: "pre-line", fontSize: "clamp(1.7rem, 3.3vw, 2.35rem)", lineHeight: 1.6 }}>{copy.answer}</strong>{sourceRef(card) && <span className="answer-notes">{sourceRef(card)}</span>}</div>;
+        if (source.deck.id === decks.lesson15Contractions.id || card.metadata?.studySource === "temporal-augment-rule" || card.metadata?.studySource === "letter-change-rule") return <div className="answer-block"><strong className="study-answer" style={{ whiteSpace: "pre-line", fontSize: "clamp(1.7rem, 3.3vw, 2.35rem)", lineHeight: 1.6 }}>{copy.answer}</strong>{sourceRef(card) && <span className="answer-notes">{sourceRef(card)}</span>}</div>;
         return <div className="answer-block"><strong className={source.direction === "reverse" ? "greek-front compact-greek" : "study-answer"}>{copy.answer}</strong>{card.notes && <span className="answer-notes">{card.notes}</span>}{sourceRef(card) && <span className="answer-notes">{sourceRef(card)}</span>}{card.metadata?.audioDisabled !== true && <GreekCardAudio card={card} />}</div>;
       }}
     /></SelectedCardsProvider> : <div className="study-loading panel-surface"><span className="loading-mark">α</span><p>Preparing Greek…</p></div>}

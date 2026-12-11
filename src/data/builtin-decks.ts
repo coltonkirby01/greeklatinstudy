@@ -260,6 +260,30 @@ export function loadGreekLesson6VocabularyDeck() {
   return greekLesson6VocabularyPromise;
 }
 
+/** Group the existing Groton §38 reference chart by the right-hand result. */
+export function lesson6LetterChangeCards(source: GreekGrammarSourceCard[]): StudyCard[] {
+  const chart = source.find(card => card.id === "lesson6-chart-letter-changes");
+  if (!chart) return [];
+  const groups = new Map<string, string[]>();
+  for (const row of chart.rows) {
+    const [letters, suffix, result] = row.cells;
+    if (!letters || !suffix || !result) continue;
+    const answers = groups.get(result) ?? [];
+    answers.push(...letters.split(",").map(letter => letter.trim()).filter(Boolean).map(letter => `${letter} ${suffix}`));
+    groups.set(result, answers);
+  }
+  return [...groups].map(([result, answers], index) => ({
+    id: `lesson6-letter-change-${({"ψ":"psi","ξ":"xi","σ":"sigma"} as Record<string,string>)[result] ?? result}`,
+    deckId: "alpha-omega-lesson6-grammar",
+    front: result,
+    back: [...new Set(answers)].join("\n"),
+    category: "Letter Change Results",
+    rank: source.length + index + 1,
+    source: "From Alpha to Omega, Lesson 6",
+    metadata: { lesson: 6, studySource: "letter-change-rule", grammarGroup: "Letter Change Results", sourceRef: chart.source_ref ?? "Groton 6.38, p. 32", audioDisabled: true },
+  }));
+}
+
 export function loadGreekLesson6GrammarDeck() {
   greekLesson6GrammarPromise ??= fetchText("data/greek-lesson6-grammar.json", "no-store").then((text) => {
     const source = JSON.parse(text) as GreekGrammarSourceCard[];
@@ -290,7 +314,8 @@ export function loadGreekLesson6GrammarDeck() {
         },
       };
     });
-    return { id: "alpha-omega-lesson6-grammar", slug: "greek", title: "Greek Lesson 6 Grammar", eyebrow: "Future active · second principal parts · euphonic changes", description: "Five Lesson 6 grammar cards: future active indicative and infinitive endings/paradigms plus the p. 32 Letter Changes chart.", language: "greek", cards, supportsReverse: false, sourceNote: "Groton 6.38–6.39 and p. 32." } satisfies DeckDefinition;
+    cards.push(...lesson6LetterChangeCards(source));
+    return { id: "alpha-omega-lesson6-grammar", slug: "greek", title: "Greek Lesson 6 Grammar", eyebrow: "Future active · second principal parts · euphonic changes", description: "Future active indicative and infinitive endings/paradigms, the p. 32 reference chart, and three result-to-source Letter Changes cards.", language: "greek", cards, supportsReverse: false, sourceNote: "Groton 6.38–6.39 and p. 32." } satisfies DeckDefinition;
   });
   return greekLesson6GrammarPromise;
 }
