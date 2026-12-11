@@ -269,14 +269,16 @@ export function lesson6LetterChangeCards(source: GreekGrammarSourceCard[]): Stud
     const [letters, suffix, result] = row.cells;
     if (!letters || !suffix || !result) continue;
     const answers = groups.get(result) ?? [];
-    answers.push(...letters.split(",").map(letter => letter.trim()).filter(Boolean).map(letter => `${letter} ${suffix}`));
+    const label = row.label.toLowerCase();
+    const stemGroup = letters.includes(",") ? `(${letters})` : letters;
+    answers.push(`Stem ending in ${label}\n${stemGroup} ${suffix}`);
     groups.set(result, answers);
   }
   return [...groups].map(([result, answers], index) => ({
     id: `lesson6-letter-change-${({"ψ":"psi","ξ":"xi","σ":"sigma"} as Record<string,string>)[result] ?? result}`,
     deckId: "alpha-omega-lesson6-grammar",
     front: result,
-    back: [...new Set(answers)].join("\n"),
+    back: [...new Set(answers)].join("\n\n"),
     category: "Letter Change Results",
     rank: source.length + index + 1,
     source: "From Alpha to Omega, Lesson 6",
