@@ -1,7 +1,6 @@
 import type { DeckDefinition } from "../features/study/types";
 
-// Supplementary review cards based on the supplied Greek I quizzes, not a claim
-// that these paraphrases are transcribed from particular Groton sections.
+// Supplementary quiz review and Groton case-use rules; explanations are paraphrases.
 const rules: readonly (readonly [number, string, string, string, string])[] = [
   [
     4,
@@ -36,7 +35,7 @@ const rules: readonly (readonly [number, string, string, string, string])[] = [
     "dative-possession",
     "Dative of possession",
     "With a form of εἰμί, the thing possessed is nominative and the possessor is dative. Example: ἔστι μοι βιβλίον = I have a book (literally, a book exists for me).",
-    "Quiz 8, question 2"
+    "Groton 14.88; Greek I, Quiz 8, question 2"
   ],
   [
     14,
@@ -87,10 +86,32 @@ const rules: readonly (readonly [number, string, string, string, string])[] = [
     "Attributive: modifies a noun, often following the article (the person doing X).\nCircumstantial: supplies background such as time, cause, manner, condition or concession, often in predicate position.\nFuture participle: often expresses purpose or intention. Particles such as καίπερ (although), ἅτε (because) and ὡς (as if, alleged reason or intended purpose) clarify the participial relationship.",
     "Quiz 14, question 5"
   ]
+  ,
+  [4,"genitive-source","Genitive of source","Origin or motion from a place, e.g. ἐκ + genitive.","Groton 4.28, 4.32"],
+  [4,"dative-location","Dative of location","Position or location, e.g. ἐν + dative.","Groton 4.28, 4.32"],
+  [4,"accusative-destination","Accusative of destination","Motion toward a goal, e.g. εἰς + accusative.","Groton 4.31, 4.32"],
+  [4,"dative-indirect-object","Dative of indirect object","The recipient or beneficiary of an action, often translated 'to' or 'for'.","Groton 4.31"],
+  [5,"genitive-object","Genitive object of ἀκούω","Genitive of the person heard; accusative of the sound heard.","Groton 5.36"],
+  [5,"accusative-infinitive-subject","Accusative subject of an infinitive","With κελεύω, accusative identifies the doer of the commanded action; dative identifies its recipient.","Groton 5.36"],
+  [7,"dative-means","Dative of means","Instrument of an action ('by' or 'with'); no preposition required.","Groton 7.46"],
+  [7,"dative-manner","Dative of manner","Way an action is performed ('with' or an adverb); no preposition required.","Groton 7.46"],
+  [9,"genitive-possession","Genitive of possession","Identifies the possessor; translate with 'of' or a possessive.","Groton 9.62"],
+  [11,"genitive-agent","Genitive of personal agent","ὑπό + genitive identifies the agent of a passive verb, rather than its instrument.","Groton 11.74"],
+  [18,"genitive-value","Genitive of value (price)","Indicates worth or purchase price.","Groton 18.111"],
+  [18,"double-accusative","Double accusative","With ἐρωτάω, both person questioned and question asked take accusative.","Groton 18.112"],
+  [19,"genitive-possession-pronouns","Genitive of possession — pronouns","Reflexive and demonstrative possessors have attributive position; personal pronoun possessors have predicate position.","Groton 19.117"],
+  [19,"genitive-accompaniment","Genitive of accompaniment","μετά + genitive: with, together with.","Groton 19.118"],
+  [19,"dative-accompaniment","Dative of accompaniment","σύν + dative: with, together with.","Groton 19.118"],
+  [22,"dative-agent","Dative of personal agent","Bare dative often identifies the agent with perfect or pluperfect passive verbs.","Groton 22.137"],
+  [23,"genitive-time-within","Genitive of time within which","An event occurs at some point during a period.","Groton 23.142"],
+  [23,"dative-time-when","Dative of time when","Specifies when an event occurs; may take ἐν.","Groton 23.142"],
+  [23,"accusative-duration","Accusative of extent of time","Indicates how long an action lasts.","Groton 23.142"]
 ];
-export const greekGrammarRuleLessons = [...new Set(rules.map(([lesson]) => lesson))];
+// Preserve the existing dative-of-possession ID while displaying it in its source lesson.
+const displayLesson = (lesson:number,key:string) => key==="dative-possession" ? 14 : lesson;
+export const greekGrammarRuleLessons = [...new Set(rules.map(([lesson,key]) => displayLesson(lesson,key)))].sort((a,b)=>a-b);
 export const greekGrammarRuleKey = (lesson: number) => `lesson${lesson}-grammar-rules`;
 export async function loadGreekGrammarRulesDeck(): Promise<DeckDefinition> {
   const id = "alpha-omega-quiz-grammar-rules";
-  return { id, slug: "greek", title: "Greek Grammar Rules", eyebrow: "Greek I quiz review", description: "Compact supplementary grammar rules aligned with the Groton lessons.", language: "greek", supportsReverse: false, sourceNote: "Greek I quizzes 3–14; supplementary explanations.", cards: rules.map(([lesson, key, front, back, ref], index) => ({ id: `lesson${lesson}-rule-${key}`, deckId: id, front, back, category: "Grammar rules", rank: index + 1, source: "Greek I quiz review", metadata: { lesson, studySource: "quiz-grammar-rule", sourceRef: `Greek I, ${ref}`, textRule: true, audioDisabled: true } })) };
+  return { id, slug: "greek", title: "Greek Grammar Rules", eyebrow: "Greek I quiz review", description: "Compact supplementary grammar rules aligned with the Groton lessons.", language: "greek", supportsReverse: false, sourceNote: "Greek I quizzes 3–14 and Groton case uses through Lesson 24; supplementary explanations.", cards: rules.map(([lesson, key, front, back, ref], index) => ({ id: `lesson${lesson}-rule-${key}`, deckId: id, front, back, category: "Grammar rules", rank: index + 1, source: ref.startsWith("Groton") ? "Groton, From Alpha to Omega" : "Greek I quiz review", metadata: { lesson: displayLesson(lesson,key), studySource: "quiz-grammar-rule", sourceRef: ref.startsWith("Groton") ? ref : `Greek I, ${ref}`, textRule: true, audioDisabled: true } })) };
 }

@@ -51,6 +51,7 @@ function storeOptionalSelection(selection: OptionalSelection | undefined) {
 // Preserve a selection of either former pronoun card when combining the pair.
 export function migrateGreekPronounSelection(keys: readonly string[]) {
   return [...new Set(keys.flatMap(key => {
+    if (key === "lesson12-grammar-rules") return ["lesson14-grammar-rules"];
     if (key === "lesson2-accents") return ["lesson2-accent-marks", "lesson2-accent-rules"];
     if (key === "lesson21-indefinite-pronoun") return ["lesson21-interrogative-pronoun"];
     if (key === "lesson21-indefinite-pronoun-plural") return ["lesson21-interrogative-pronoun-plural"];
