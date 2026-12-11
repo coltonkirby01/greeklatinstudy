@@ -336,6 +336,111 @@
     "back": "English equivalent: Ō / ō. Sound: long ō; aw (alternate: oh)."
   },
   {
+    "id": "letter-type-liquids",
+    "category": "Letter types",
+    "front": "Liquids",
+    "back_title": "λ, ρ",
+    "back": "Lambda and rho."
+  },
+  {
+    "id": "letter-type-nasals",
+    "category": "Letter types",
+    "front": "Nasals",
+    "back_title": "μ, ν",
+    "back": "Mu and nu. Gamma also represents a velar nasal before γ, κ, χ, and ξ."
+  },
+  {
+    "id": "letter-type-labials",
+    "category": "Letter types",
+    "front": "Labials (stops)",
+    "back_title": "π, β, φ",
+    "back": "Stops articulated with the lips; also called labial mutes."
+  },
+  {
+    "id": "letter-type-dentals",
+    "category": "Letter types",
+    "front": "Dentals (stops)",
+    "back_title": "τ, δ, θ",
+    "back": "Stops articulated at the teeth or dental ridge; also called dental mutes."
+  },
+  {
+    "id": "letter-type-velars",
+    "category": "Letter types",
+    "front": "Velars (stops)",
+    "back_title": "κ, γ, χ",
+    "back": "Stops articulated at the soft palate; also called gutturals or palatals in traditional grammars."
+  },
+  {
+    "id": "letter-type-unaspirated",
+    "category": "Letter types",
+    "front": "Voiceless unaspirated stops",
+    "back_title": "π, τ, κ",
+    "back": "The traditional smooth or voiceless unaspirated mutes."
+  },
+  {
+    "id": "letter-type-voiced",
+    "category": "Letter types",
+    "front": "Voiced stops",
+    "back_title": "β, δ, γ",
+    "back": "The voiced mutes in Classical Attic Greek."
+  },
+  {
+    "id": "letter-type-aspirated",
+    "category": "Letter types",
+    "front": "Voiceless aspirated stops",
+    "back_title": "φ, θ, χ",
+    "back": "The rough or aspirated mutes in Classical Attic Greek."
+  },
+  {
+    "id": "letter-type-stops",
+    "category": "Letter types",
+    "front": "Stops (mutes)",
+    "back_title": "π, β, φ · τ, δ, θ · κ, γ, χ",
+    "back": "Labial, dental, and velar series, respectively."
+  },
+  {
+    "id": "letter-type-sibilant",
+    "category": "Letter types",
+    "front": "Simple sibilant",
+    "back_title": "σ (ς)",
+    "back": "Sigma; ς is its word-final form."
+  },
+  {
+    "id": "letter-type-double",
+    "category": "Letter types",
+    "front": "Double consonants",
+    "back_title": "ζ, ξ, ψ",
+    "back": "ξ = κ + σ; ψ = π + σ. The exact historical pronunciation of ζ is debated."
+  },
+  {
+    "id": "letter-type-vowels",
+    "category": "Letter types",
+    "front": "Vowels",
+    "back_title": "α, ε, η, ι, ο, υ, ω",
+    "back": "The seven vowel letters."
+  },
+  {
+    "id": "letter-type-short",
+    "category": "Letter types",
+    "front": "Always short vowel letters",
+    "back_title": "ε, ο",
+    "back": "Epsilon and omicron."
+  },
+  {
+    "id": "letter-type-long",
+    "category": "Letter types",
+    "front": "Always long vowel letters",
+    "back_title": "η, ω",
+    "back": "Eta and omega."
+  },
+  {
+    "id": "letter-type-variable",
+    "category": "Letter types",
+    "front": "Vowel letters of variable quantity",
+    "back_title": "α, ι, υ",
+    "back": "Alpha, iota, and upsilon can be short or long."
+  },
+  {
     "id": "punct-1",
     "category": "Punctuation",
     "front": ",",

@@ -69,6 +69,7 @@ const categories = {
   uppercase: "Alphabet — uppercase",
   lowercase: "Alphabet — lowercase",
   punctuation: "Punctuation",
+  letterTypes: "Letter types",
   accents: "Accent marks",
 } as const;
 
@@ -76,6 +77,7 @@ const keys = {
   uppercase: "lesson1-uppercase",
   lowercase: "lesson1-lowercase",
   punctuation: "lesson1-punctuation",
+  letterTypes: "lesson1-letter-types",
   accents: "lesson2-accents",
   lesson3Vocabulary: "lesson3-vocabulary",
   presentActiveIndicativeEndings: "lesson3-present-active-indicative-endings",
@@ -261,7 +263,7 @@ type LessonConfig = {
   categoryByKey: ReadonlyMap<string, string>;
 };
 
-const lesson1Keys = [keys.uppercase, keys.lowercase, keys.punctuation] as const;
+const lesson1Keys = [keys.uppercase, keys.lowercase, keys.punctuation, keys.letterTypes] as const;
 const alphabetKeys = [keys.uppercase, keys.lowercase] as const;
 const lesson2Keys = [keys.accents] as const;
 
@@ -491,6 +493,7 @@ function GreekEndingChart({ card }: { card: StudyCard }) {
 }
 
 function GreekCardAudio({ card }: { card: StudyCard }) {
+  if (card.metadata?.audioDisabled) return null;
   return <ClassicalGreekAudio assetId={card.id} label={card.front} />;
 }
 
@@ -580,6 +583,7 @@ export function GreekPage() {
       if (card.category === categories.uppercase) return keys.uppercase;
       if (card.category === categories.lowercase) return keys.lowercase;
       if (card.category === categories.punctuation) return keys.punctuation;
+      if (card.category === categories.letterTypes) return keys.letterTypes;
       if (card.category === categories.accents) return keys.accents;
       return null;
     }
@@ -806,6 +810,9 @@ export function GreekPage() {
             <FilterCheckbox label="Uppercase" count={countFoundation(categories.uppercase)} checked={groupSelectionState([keys.uppercase]).checked} mixed={groupSelectionState([keys.uppercase]).mixed} onChange={(checked) => changeGroups([keys.uppercase], checked)} />
             <FilterCheckbox label="Lowercase" count={countFoundation(categories.lowercase)} checked={groupSelectionState([keys.lowercase]).checked} mixed={groupSelectionState([keys.lowercase]).mixed} onChange={(checked) => changeGroups([keys.lowercase], checked)} />
           </FilterSection>
+        </FilterDisclosure>
+        <FilterDisclosure title="Letter types" nested count={countFoundation(categories.letterTypes)} summary={`${decks.foundation.cards.filter(card=>card.category===categories.letterTypes&&exactCardSelected(decks.foundation,card)).length} of ${countFoundation(categories.letterTypes)} selected`} checked={groupSelectionState([keys.letterTypes]).checked} mixed={groupSelectionState([keys.letterTypes]).mixed} onCheckedChange={checked=>changeGroups([keys.letterTypes],checked)}>
+          {decks.foundation.cards.filter(card=>card.category===categories.letterTypes).map(card=><FilterCheckbox key={card.id} label={card.front} checked={exactCardSelected(decks.foundation,card)} onChange={checked=>changeExactCard(decks.foundation,card,checked)} />)}
         </FilterDisclosure>
         <FilterCheckbox label="Punctuation" count={countFoundation(categories.punctuation)} checked={groupSelectionState([keys.punctuation]).checked} mixed={groupSelectionState([keys.punctuation]).mixed} onChange={(checked) => changeGroups([keys.punctuation], checked)} />
       </FilterDisclosure>
