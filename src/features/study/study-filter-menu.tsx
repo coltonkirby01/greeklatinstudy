@@ -11,14 +11,32 @@ export function FilterDirectionControl({ direction, onChange, labels = { forward
   </div>;
 }
 
+/** Change only descendant disclosure visibility, never card selection or the containing panel. */
+export function setFilterDisclosuresOpen(scope: Pick<HTMLElement, "querySelectorAll"> | null, open: boolean) {
+  scope?.querySelectorAll<HTMLDetailsElement>("details.filter-disclosure").forEach(disclosure => {
+    if (disclosure.open !== open) disclosure.open = open;
+  });
+}
+
+function FilterExpansionActions({scopeLabel, onExpand, onCollapse}: {scopeLabel:string; onExpand:()=>void; onCollapse:()=>void}) {
+  return <div className="filter-expansion-actions filter-actions" role="group" aria-label={`Dropdown visibility for ${scopeLabel}`}>
+    <button type="button" aria-label={`Expand all ${scopeLabel}`} onClick={onExpand}>Expand all</button>
+    <button type="button" aria-label={`Collapse all ${scopeLabel}`} onClick={onCollapse}>Collapse all</button>
+  </div>;
+}
+
 export function StudyFilterMenu({ summary, children }: { summary: string; detail?: string; children: ReactNode }) {
+  const bodyRef = useRef<HTMLDivElement>(null);
   return <details className="study-filter-menu panel-surface">
     <summary>
       <span className="filter-summary-label"><SlidersHorizontal aria-hidden="true" /><span>Choose cards</span></span>
       <strong>{summary}</strong>
       <ChevronDown className="filter-chevron" aria-hidden="true" />
     </summary>
-    <div className="study-filter-menu-body">{children}</div>
+    <div ref={bodyRef} className="study-filter-menu-body">
+      <FilterExpansionActions scopeLabel="card dropdowns" onExpand={() => setFilterDisclosuresOpen(bodyRef.current, true)} onCollapse={() => setFilterDisclosuresOpen(bodyRef.current, false)} />
+      {children}
+    </div>
   </details>;
 }
 
@@ -44,13 +62,15 @@ type FilterDisclosureProps = {
   onCheckedChange?: (checked: boolean) => void;
   onOpenChange?: (open: boolean) => void;
   count?: number;
+  expansionControls?: boolean;
 };
 
-export function FilterDisclosure({ title, ariaLabel, summary, children, nested = false, checked, mixed = false, onCheckedChange, onOpenChange, count }: FilterDisclosureProps) {
+export function FilterDisclosure({ title, ariaLabel, summary, children, nested = false, checked, mixed = false, onCheckedChange, onOpenChange, count, expansionControls = false }: FilterDisclosureProps) {
   const checkboxRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (checkboxRef.current) checkboxRef.current.indeterminate = mixed;
   }, [mixed]);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const titleLabel = ariaLabel ?? (typeof title === "string" ? title : "filter group");
 
   return <details className={`filter-disclosure ${nested ? "is-nested" : ""}`} onToggle={(event) => onOpenChange?.(event.currentTarget.open)}>
@@ -72,7 +92,10 @@ export function FilterDisclosure({ title, ariaLabel, summary, children, nested =
         <ChevronDown className="filter-disclosure-chevron" aria-hidden="true" />
       </span>
     </summary>
-    <div className="filter-disclosure-body">{children}</div>
+    <div ref={bodyRef} className="filter-disclosure-body">
+      {expansionControls && <FilterExpansionActions scopeLabel={titleLabel} onExpand={() => setFilterDisclosuresOpen(bodyRef.current, true)} onCollapse={() => setFilterDisclosuresOpen(bodyRef.current, false)} />}
+      {children}
+    </div>
   </details>;
 }
 
