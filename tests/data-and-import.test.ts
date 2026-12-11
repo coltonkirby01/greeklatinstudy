@@ -20,7 +20,9 @@ describe("authoritative source migration", () => {
     const greekLesson7Vocabulary = JSON.parse(fs.readFileSync("public/data/greek-lesson7-vocab.json", "utf8")) as GreekVocabularyCard[];
     const greekLesson7Grammar = JSON.parse(fs.readFileSync("public/data/greek-lesson7-grammar.json", "utf8")) as GreekGrammarChart[];
     const latin = latinRowsToCards(parseCsv(fs.readFileSync("public/data/dickinson-latin-core.csv", "utf8")));
-    expect(greek).toHaveLength(55);
+    expect(greek.filter((card: { category: string }) => card.category !== "Letter types")).toHaveLength(55);
+    expect(greek.filter((card: { category: string }) => card.category === "Letter types")).toHaveLength(15);
+    expect(greek).toHaveLength(70);
     expect(greekLesson3Vocabulary).toHaveLength(11);
     expect(greekLesson3Grammar).toHaveLength(6);
     expect(greekLesson4Vocabulary).toHaveLength(11);
