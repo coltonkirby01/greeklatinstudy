@@ -424,7 +424,7 @@ const lessonConfigs: LessonConfig[] = [
   { lesson: 7, vocabularyKey: keys.lesson7Vocabulary, vocabularyDeck: "lesson7Vocabulary", grammarDeck: "lesson7Grammar", endingKeys: [keys.secondDeclensionMasculineEndings, keys.masculineArticleSingular, keys.masculineArticlePlural], categoryByKey: lesson7CategoryByKey },
   { lesson: 8, vocabularyKey: keys.lesson8Vocabulary, vocabularyDeck: "lesson8Vocabulary", grammarDeck: "lesson8Grammar", endingKeys: [keys.secondDeclensionNeuterEndings, keys.neuterArticleSingular, keys.neuterArticlePlural, keys.adjectiveMasculineEndings, keys.adjectiveFeminineEndings, keys.adjectiveNeuterEndings], categoryByKey: lesson8CategoryByKey },
   { lesson: 9, vocabularyKey: keys.lesson9Vocabulary, vocabularyDeck: "lesson9Vocabulary", grammarDeck: "lesson9Grammar", endingKeys: [keys.firstDeclensionMasculineEndings], categoryByKey: lesson9CategoryByKey },
-  { lesson: 10, vocabularyKey: keys.lesson10Vocabulary, vocabularyDeck: "lesson10Vocabulary", grammarDeck: "lesson10Grammar", endingKeys: [keys.imperfectActiveIndicativeEndings, keys.temporalAugments], categoryByKey: lesson10CategoryByKey },
+  { lesson: 10, vocabularyKey: keys.lesson10Vocabulary, vocabularyDeck: "lesson10Vocabulary", grammarDeck: "lesson10Grammar", endingKeys: [keys.imperfectActiveIndicativeEndings], categoryByKey: lesson10CategoryByKey },
   { lesson: 11, vocabularyKey: keys.lesson11Vocabulary, vocabularyDeck: "lesson11Vocabulary", grammarDeck: "lesson11Grammar", endingKeys: [keys.presentMiddlePassiveIndicativeEndings, keys.presentMiddlePassiveInfinitiveEndings, keys.futureMiddleIndicativeEndings, keys.futureMiddleInfinitiveEndings, keys.imperfectMiddlePassiveIndicativeEndings, keys.presentMiddlePassiveImperativeEndings], categoryByKey: lesson11CategoryByKey },
   { lesson: 12, vocabularyKey: keys.lesson12Vocabulary, vocabularyDeck: "lesson12Vocabulary", grammarDeck: "lesson12Grammar", endingKeys: [keys.eimiPresentActiveIndicativeForms, keys.eimiFutureMiddleIndicativeForms, keys.eimiImperfectActiveIndicativeForms, keys.eimiPresentActiveImperativeForms, keys.eimiPresentActiveInfinitiveForm, keys.eimiFutureMiddleInfinitiveForm], categoryByKey: lesson12CategoryByKey },
   { lesson: 13, vocabularyKey: keys.lesson13Vocabulary, vocabularyDeck: "lesson13Vocabulary", grammarDeck: "lesson13Grammar", endingKeys: [keys.hodeSingularForms, keys.hodePluralForms, keys.houtosSingularForms, keys.houtosPluralForms, keys.ekeinosSingularForms, keys.ekeinosPluralForms], categoryByKey: lesson13CategoryByKey },
@@ -446,7 +446,7 @@ const newTestamentVocabularyKeys = NEW_TESTAMENT_FREQUENCY_GROUPS.map((group) =>
 const allVocabularyKeys: string[] = [...lessonVocabularyKeys];
 const allEndingKeys = lessonConfigs.flatMap((config) => [...config.endingKeys]);
 const allContractionKeys = lessonConfigs.flatMap((config) => config.contractionKey ? [config.contractionKey] : []);
-const greekLessonKeys: string[] = [...lesson1Keys, ...lesson2Keys, ...lessonVocabularyKeys, ...allEndingKeys, ...allContractionKeys, keys.lesson6LetterChanges];
+const greekLessonKeys: string[] = [...lesson1Keys, ...lesson2Keys, ...lessonVocabularyKeys, ...allEndingKeys, ...allContractionKeys, keys.lesson6LetterChanges, keys.temporalAugments];
 const defaultKeys: string[] = [...greekLessonKeys];
 const allKeys: string[] = [...defaultKeys, ...newTestamentVocabularyKeys];
 
@@ -855,7 +855,7 @@ export function GreekPage() {
       </FilterDisclosure>
 
       {lessonCardSets.map(({ config, vocabularyDeck, grammarDeck, contractionDeck }) => {
-        const lessonKeys = [config.vocabularyKey, ...config.endingKeys, ...(config.contractionKey ? [config.contractionKey] : []), ...(config.lesson === 6 ? [keys.lesson6LetterChanges] : [])];
+        const lessonKeys = [config.vocabularyKey, ...config.endingKeys, ...(config.contractionKey ? [config.contractionKey] : []), ...(config.lesson === 6 ? [keys.lesson6LetterChanges] : []), ...(config.lesson === 10 ? [keys.temporalAugments] : [])];
         const lessonState = groupSelectionState(lessonKeys);
         const vocabularySelection = groupSelectionState([config.vocabularyKey]);
         const endingState = groupSelectionState(config.endingKeys);
@@ -874,6 +874,7 @@ export function GreekPage() {
           {config.lesson === 6 && grammarDeck && <FilterDisclosure title="Letter Changes" nested count={grammarDeck.cards.filter(card => card.category === "Letter Change Results").length} summary={`${grammarDeck.cards.filter(card => card.category === "Letter Change Results" && exactCardSelected(grammarDeck, card)).length} of 3 selected`} checked={groupSelectionState([keys.lesson6LetterChanges]).checked} mixed={groupSelectionState([keys.lesson6LetterChanges]).mixed} onCheckedChange={checked => changeGroups([keys.lesson6LetterChanges], checked)}>
             {grammarDeck.cards.filter(card => card.category === "Letter Change Results").map(card => <FilterCheckbox key={card.id} label={card.front} checked={exactCardSelected(grammarDeck, card)} onChange={checked => changeExactCard(grammarDeck, card, checked)} />)}
           </FilterDisclosure>}
+          {config.lesson === 10 && grammarDeck && exactGroup(grammarDeck,"Temporal Augments",keys.temporalAugments,grammarDeck.cards.filter(card=>card.category==="Temporal Augments"),card=>card.front)}
           {config.endingKeys.length > 0 && grammarDeck && <FilterDisclosure title={config.lesson === 19 ? "Endings & Pronoun Forms" : config.lesson === 21 ? "Pronoun Forms" : config.lesson === 23 ? "Relative Pronoun & πᾶς Forms" : "Endings"} summary={`${endingState.selectedCount} of ${config.endingKeys.length} selected`} count={config.endingKeys.length} nested checked={endingState.checked} mixed={endingState.mixed} onCheckedChange={(checked) => changeGroups(config.endingKeys, checked)}>
             {config.endingKeys.map((key) => {
               const category = config.categoryByKey.get(key)!;

@@ -127,7 +127,10 @@ describe("Groton Lessons 9–10 expansion", () => {
       expect(augments.every(card => !card.back.includes("sometimes"))).toBe(true);
       expect(augments.every(card => card.metadata?.audioDisabled === true)).toBe(true);
       const activePage = fs.readFileSync("src/pages/greek-page-v2.tsx", "utf8");
-      expect(activePage).toContain('endingKeys: [keys.imperfectActiveIndicativeEndings, keys.temporalAugments]');
+      expect(activePage).toContain('endingKeys: [keys.imperfectActiveIndicativeEndings]');
+      expect(activePage).toContain('config.lesson === 10 && grammarDeck && exactGroup(grammarDeck,"Temporal Augments",keys.temporalAugments');
+      expect(activePage).toContain('keys.lesson6LetterChanges, keys.temporalAugments];');
+      expect(activePage).toContain('...(config.lesson === 10 ? [keys.temporalAugments] : [])');
       expect(activePage).toContain('[keys.temporalAugments, "Temporal Augments"]');
       expect(activePage).toContain("return exactGroup(grammarDeck,category,key,cards");
       expect(activePage).toContain("exactCardSelected(sourceDeck,card)");
