@@ -13,7 +13,9 @@ describe("study filter preferences", () => {
   it("restores the last Greek filter selection, including an empty selection", () => {
     const storage = memoryStorage();
     saveGreekFilterSelection(new Set(["lesson1-uppercase", "lesson2-accents"]), storage);
-    expect([...loadGreekFilterSelection(["lesson1-uppercase", "lesson1-lowercase", "lesson2-accents"], storage)].sort()).toEqual(["lesson1-uppercase", "lesson2-accents"]);
+    expect([...loadGreekFilterSelection(["lesson1-uppercase", "lesson1-lowercase", "lesson2-accent-marks", "lesson2-accent-rules"], storage)].sort()).toEqual(["lesson1-uppercase", "lesson2-accent-marks", "lesson2-accent-rules"]);
+    saveGreekFilterSelection(new Set(["lesson2-accent-rules"]), storage);
+    expect([...loadGreekFilterSelection(["lesson2-accent-marks", "lesson2-accent-rules"], storage)]).toEqual(["lesson2-accent-rules"]);
 
     saveGreekFilterSelection(new Set(), storage);
     expect([...loadGreekFilterSelection(["lesson1-uppercase"], storage)]).toEqual([]);

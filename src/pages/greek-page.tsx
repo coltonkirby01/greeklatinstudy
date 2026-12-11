@@ -36,13 +36,15 @@ const categories = {
   lowercase: "Alphabet — lowercase",
   punctuation: "Punctuation",
   accents: "Accent marks",
+  accentRules: "Accent rules",
 } as const;
 
 const keys = {
   uppercase: "lesson1-uppercase",
   lowercase: "lesson1-lowercase",
   punctuation: "lesson1-punctuation",
-  accents: "lesson2-accents",
+  accents: "lesson2-accent-marks",
+  accentRules: "lesson2-accent-rules",
   lesson3Vocabulary: "lesson3-vocabulary",
   presentActiveIndicativeEndings: "lesson3-present-active-indicative-endings",
   presentActiveInfinitiveEndings: "lesson3-present-active-infinitive-endings",
@@ -96,7 +98,7 @@ const keys = {
 const allKeys = Object.values(keys);
 const lesson1Keys = [keys.uppercase, keys.lowercase, keys.punctuation] as const;
 const alphabetKeys = [keys.uppercase, keys.lowercase] as const;
-const lesson2Keys = [keys.accents] as const;
+const lesson2Keys = [keys.accents, keys.accentRules] as const;
 const lesson3EndingsKeys = [keys.presentActiveIndicativeEndings, keys.presentActiveInfinitiveEndings, keys.presentActiveImperativeEndings] as const;
 const lesson3ParadigmKeys = [keys.presentActiveIndicative, keys.presentActiveInfinitive, keys.presentActiveImperative] as const;
 const lesson3GrammarKeys = [...lesson3EndingsKeys, ...lesson3ParadigmKeys] as const;
@@ -327,6 +329,7 @@ export function GreekPage() {
     if (card.category === categories.lowercase) return selected.has(keys.lowercase);
     if (card.category === categories.punctuation) return selected.has(keys.punctuation);
     if (card.category === categories.accents) return selected.has(keys.accents);
+    if (card.category === categories.accentRules) return selected.has(keys.accentRules);
     return false;
   }) ?? [], [decks, excludedCards.refs, selected]);
 
@@ -472,6 +475,7 @@ export function GreekPage() {
       if (card.category === categories.lowercase) return keys.lowercase;
       if (card.category === categories.punctuation) return keys.punctuation;
       if (card.category === categories.accents) return keys.accents;
+      if (card.category === categories.accentRules) return keys.accentRules;
       return null;
     }
     if (sourceDeck.id === decks.lesson3Vocabulary.id) return keys.lesson3Vocabulary;
@@ -602,7 +606,12 @@ export function GreekPage() {
       </FilterDisclosure>
 
       <FilterDisclosure title="Lesson 2" summary={`${lesson2State.selectedCount} of ${lesson2Keys.length} groups selected`} checked={lesson2State.checked} mixed={lesson2State.mixed} onCheckedChange={(checked) => changeGroups(lesson2Keys, checked)}>
-        <FilterCheckbox label="Accent marks" count={countFoundation(categories.accents)} checked={groupSelectionState([keys.accents]).checked} mixed={groupSelectionState([keys.accents]).mixed} onChange={(checked) => changeGroups([keys.accents], checked)} />
+        <FilterDisclosure title="Accent marks" nested count={countFoundation(categories.accents)} checked={groupSelectionState([keys.accents]).checked} mixed={groupSelectionState([keys.accents]).mixed} onCheckedChange={checked=>changeGroups([keys.accents],checked)}>
+          {decks.foundation.cards.filter(card=>card.category===categories.accents).map(card=><FilterCheckbox key={card.id} label={`${card.front} — ${card.metadata?.backTitle}`} checked={exactCardSelected(decks.foundation,card)} onChange={checked=>changeExactCard(decks.foundation,card,checked)} />)}
+        </FilterDisclosure>
+        <FilterDisclosure title="Accent rules" nested count={countFoundation(categories.accentRules)} checked={groupSelectionState([keys.accentRules]).checked} mixed={groupSelectionState([keys.accentRules]).mixed} onCheckedChange={checked=>changeGroups([keys.accentRules],checked)}>
+          {decks.foundation.cards.filter(card=>card.category===categories.accentRules).map(card=><FilterCheckbox key={card.id} label={card.front} checked={exactCardSelected(decks.foundation,card)} onChange={checked=>changeExactCard(decks.foundation,card,checked)} />)}
+        </FilterDisclosure>
       </FilterDisclosure>
 
       <FilterDisclosure title="Lesson 3" summary={`${lesson3State.selectedCount} of ${lesson3Keys.length} groups selected`} checked={lesson3State.checked} mixed={lesson3State.mixed} onCheckedChange={(checked) => changeGroups(lesson3Keys, checked)}>

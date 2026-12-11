@@ -532,7 +532,7 @@
   },
   {
     "id": "accent-rule-limit",
-    "category": "Accent marks",
+    "category": "Accent rules",
     "front": "Permitted positions of each accent",
     "back_title": "Acute: antepenult, penult, ultima",
     "back": "Circumflex: penult, ultima.\nGrave: ultima.",
@@ -541,7 +541,7 @@
   },
   {
     "id": "accent-rule-antepenult-short",
-    "category": "Accent marks",
+    "category": "Accent rules",
     "front": "Antepenult rule",
     "back_title": "Only if the ultima is short",
     "back": "The antepenult may be accented only if the ultima is short.",
@@ -550,7 +550,7 @@
   },
   {
     "id": "accent-rule-penult-circumflex",
-    "category": "Accent marks",
+    "category": "Accent rules",
     "front": "Penult rule",
     "back_title": "Circumflex if long penult and short ultima",
     "back": "If an accented penult is naturally long and the ultima is short, the penult takes a circumflex. Otherwise, it takes an acute.",
@@ -559,7 +559,7 @@
   },
   {
     "id": "accent-rule-grave-replacement",
-    "category": "Accent marks",
+    "category": "Accent rules",
     "front": "When does an acute become a grave?",
     "back_title": "Final acute before another word",
     "back": "A final acute normally becomes a grave when followed immediately by another word without intervening punctuation, except before enclitics.",

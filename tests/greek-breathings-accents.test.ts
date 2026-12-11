@@ -8,15 +8,18 @@ describe("Groton foundation breathing and accent cards", () => {
     const accents = cards.filter(card => card.id.startsWith("accent-rule-"));
     expect(breathings.map(card => card.id)).toEqual(["breathing-rough", "breathing-smooth", "breathing-initial-vowel"]);
     expect(accents.map(card => card.id)).toEqual(["accent-rule-limit", "accent-rule-antepenult-short", "accent-rule-penult-circumflex", "accent-rule-grave-replacement"]);
-    expect(cards.filter(card => card.category === "Accent marks")).toHaveLength(7);
+    expect(cards.filter(card => card.category === "Accent marks").map(card => card.id)).toEqual(["accent-1", "accent-2", "accent-3"]);
+    expect(cards.filter(card => card.category === "Accent rules").map(card => card.id)).toEqual(accents.map(card => card.id));
     expect(cards.filter(card => /^accent-[123]$/.test(card.id))).toHaveLength(3);
     expect(new Set(cards.map(card => card.id)).size).toBe(cards.length);
     expect([...breathings, ...accents].every(card => card.audio_disabled && card.source_ref)).toBe(true);
     const page = fs.readFileSync("src/pages/greek-page-v2.tsx", "utf8");
     expect(page).toContain('title="Breathings"');
     expect(page).toContain('title="Accent marks"');
+    expect(page).toContain('title="Accent rules"');
+    expect(page).toContain('const lesson2Keys = [keys.accents, keys.accentRules]');
     expect(page).toContain('if (card.category === categories.breathings) return keys.breathings');
-    for (const category of ["breathings", "accents"]) {
+    for (const category of ["breathings", "accents", "accentRules"]) {
       expect(page).toContain(`card.category===categories.${category}).map(card=><FilterCheckbox`);
     }
     expect(fs.readFileSync("src/data/builtin-decks.ts", "utf8")).toContain('fetchText("data/greek-cards.json", "no-store")');

@@ -73,6 +73,7 @@ const categories = {
   letterTypes: "Letter types",
   breathings: "Breathings",
   accents: "Accent marks",
+  accentRules: "Accent rules",
 } as const;
 
 const keys = {
@@ -81,7 +82,8 @@ const keys = {
   punctuation: "lesson1-punctuation",
   letterTypes: "lesson1-letter-types",
   breathings: "lesson1-breathings",
-  accents: "lesson2-accents",
+  accents: "lesson2-accent-marks",
+  accentRules: "lesson2-accent-rules",
   lesson3Vocabulary: "lesson3-vocabulary",
   presentActiveIndicativeEndings: "lesson3-present-active-indicative-endings",
   presentActiveInfinitiveEndings: "lesson3-present-active-infinitive-endings",
@@ -270,7 +272,7 @@ type LessonConfig = {
 
 const lesson1Keys = [keys.uppercase, keys.lowercase, keys.punctuation, keys.letterTypes, keys.breathings] as const;
 const alphabetKeys = [keys.uppercase, keys.lowercase] as const;
-const lesson2Keys = [keys.accents] as const;
+const lesson2Keys = [keys.accents, keys.accentRules] as const;
 
 const lesson3CategoryByKey = new Map<string, string>([
   [keys.presentActiveIndicativeEndings, "Present Active Indicative Endings"],
@@ -598,6 +600,7 @@ export function GreekPage() {
       if (card.category === categories.letterTypes) return keys.letterTypes;
       if (card.category === categories.breathings) return keys.breathings;
       if (card.category === categories.accents) return keys.accents;
+      if (card.category === categories.accentRules) return keys.accentRules;
       return null;
     }
     if (sourceDeck.id === decks.newTestamentVocabulary.id) return newTestamentFrequencyGroupForCard(card)?.key ?? null;
@@ -845,6 +848,9 @@ export function GreekPage() {
       <FilterDisclosure title="Lesson 2" nested summary={`${lesson2State.selectedCount} of ${lesson2Keys.length} groups selected`} checked={lesson2State.checked} mixed={lesson2State.mixed} onCheckedChange={(checked) => changeGroups(lesson2Keys, checked)}>
         <FilterDisclosure title="Accent marks" nested count={countFoundation(categories.accents)} summary={`${decks.foundation.cards.filter(card=>card.category===categories.accents&&exactCardSelected(decks.foundation,card)).length} of ${countFoundation(categories.accents)} selected`} checked={groupSelectionState([keys.accents]).checked} mixed={groupSelectionState([keys.accents]).mixed} onCheckedChange={checked=>changeGroups([keys.accents],checked)}>
           {decks.foundation.cards.filter(card=>card.category===categories.accents).map(card=><FilterCheckbox key={card.id} label={/^accent-[123]$/.test(card.id) ? `${card.front} — ${card.metadata?.backTitle}` : card.front} checked={exactCardSelected(decks.foundation,card)} onChange={checked=>changeExactCard(decks.foundation,card,checked)} />)}
+        </FilterDisclosure>
+        <FilterDisclosure title="Accent rules" nested count={countFoundation(categories.accentRules)} summary={`${decks.foundation.cards.filter(card=>card.category===categories.accentRules&&exactCardSelected(decks.foundation,card)).length} of ${countFoundation(categories.accentRules)} selected`} checked={groupSelectionState([keys.accentRules]).checked} mixed={groupSelectionState([keys.accentRules]).mixed} onCheckedChange={checked=>changeGroups([keys.accentRules],checked)}>
+          {decks.foundation.cards.filter(card=>card.category===categories.accentRules).map(card=><FilterCheckbox key={card.id} label={card.front} checked={exactCardSelected(decks.foundation,card)} onChange={checked=>changeExactCard(decks.foundation,card,checked)} />)}
         </FilterDisclosure>
       </FilterDisclosure>
 
