@@ -28,3 +28,14 @@
     font-size: 0.72rem;
   }
 }
+
+.profile-menu { position: relative; justify-self: end; }
+.profile-trigger { display: flex; align-items: center; gap: .4rem; min-height: 40px; padding: .25rem .55rem; border-radius: .65rem; color: var(--burgundy); font-size: .875rem; font-weight: 750; cursor: pointer; list-style: none; }
+.profile-trigger::-webkit-details-marker { display: none; }
+.profile-trigger:hover, .profile-menu[open] .profile-trigger { background: var(--panel-2); }
+.profile-trigger:focus-visible, .profile-links a:focus-visible { outline: 2px solid var(--burgundy); outline-offset: 2px; }
+.profile-links { position: absolute; right: 0; top: calc(100% + .4rem); z-index: 2; min-width: 10rem; display: grid; gap: .15rem; padding: .35rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--panel); box-shadow: var(--panel-shadow); }
+.profile-menu:not([open]) .profile-links { display: none; }
+.profile-links a { padding: .65rem .8rem; border-radius: .4rem; color: var(--foreground); text-decoration: none; font-weight: 650; }
+.profile-links a:hover, .profile-links a[aria-current="page"] { background: var(--panel-2); color: var(--burgundy); }
+@media (max-width: 900px) { .profile-menu { grid-area: identity; } }

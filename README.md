@@ -193,7 +193,7 @@ The website no longer includes an administrator interface. Existing database adm
 
 CSV requires `Front` and `Back`. Optional columns are `Category`, `Rank`, `Source`, `Notes`, and `Reverse Prompt`. See `public/sample-deck.csv`. JSON accepts an array or `{ "cards": [...] }`; case-insensitive equivalents of the same field names are recognized. XLSX uses its first sheet and first row as headers.
 
-Published custom decks remain addressable through `/decks/:slug` and use the same shared `StudySession` engine. The primary public navigation intentionally remains Home, Greek, Latin, and Stats; do not reintroduce a separate Decks library into that navigation unless explicitly requested. Specialized formats should adapt source data into `StudyCard` and supply custom front/back renderers rather than forking timer, grading, sync, or scheduling logic.
+Published custom decks remain addressable through `/decks/:slug` and use the same shared `StudySession` engine. The primary navigation contains Home, Greek, Latin, Translation Helper, and Immersive Reader; Stats is under the Profile menu; do not reintroduce a separate Decks library into that navigation unless explicitly requested. Specialized formats should adapt source data into `StudyCard` and supply custom front/back renderers rather than forking timer, grading, sync, or scheduling logic.
 
 ## Deployment and performance checks
 

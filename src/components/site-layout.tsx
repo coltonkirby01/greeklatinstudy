@@ -1,5 +1,5 @@
-import { BookOpenText, Menu, X } from "lucide-react";
-import { useState } from "react";
+import { BookOpenText, ChevronDown, Menu, X } from "lucide-react";
+import { useRef, useState } from "react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { primaryNavLinks } from "../config/site";
 import { useAuth } from "../features/auth/auth-context";
@@ -28,17 +28,30 @@ function preloadProps(href: string) {
 export function SiteLayout() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
+  const profileMenu = useRef<HTMLDetailsElement>(null);
+  const closeProfile = () => { if (profileMenu.current) profileMenu.current.open = false; };
   const initials = user ? accountInitials(user.email, user.user_metadata) : null;
 
   return <>
     <header className="site-header">
       <div className="site-header-inner">
         <Link className="wordmark" to="/" {...preloadProps("/")} onClick={() => setOpen(false)}><span>Α · A</span><strong>Greek &amp; Latin Study</strong></Link>
-        <button type="button" className="mobile-menu-button" aria-label={open ? "Close navigation" : "Open navigation"} aria-expanded={open} onClick={() => setOpen((value) => !value)}>{open ? <X /> : <Menu />}</button>
+        <button type="button" className="mobile-menu-button" aria-label={open ? "Close navigation" : "Open navigation"} aria-expanded={open} onClick={() => { closeProfile(); setOpen((value) => !value); }}>{open ? <X /> : <Menu />}</button>
         <nav className={`main-nav ${open ? "is-open" : ""}`}>
           {primaryNavLinks.map(({ label, href }) => <NavLink key={href} to={href} end={href === "/"} {...preloadProps(href)} onClick={() => setOpen(false)}>{label}</NavLink>)}
         </nav>
-        {user ? <NavLink className="identity-link identity-avatar" to="/account" {...preloadProps("/account")} title={user.email ?? "Account"} aria-label={`Account${user.email ? ` for ${user.email}` : ""}`}><span aria-hidden="true">{initials}</span></NavLink> : <NavLink className="identity-link header-sign-in" to="/account" {...preloadProps("/account")}>Sign in</NavLink>}
+        <details className="profile-menu" ref={profileMenu}
+          onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) closeProfile(); }}
+          onKeyDown={(event) => { if (event.key === "Escape") { closeProfile(); profileMenu.current?.querySelector("summary")?.focus(); } }}>
+          <summary className="profile-trigger" onClick={() => setOpen(false)} aria-label="Profile">
+            {user && <span className="identity-avatar" aria-hidden="true">{initials}</span>}
+            <span>Profile</span><ChevronDown aria-hidden="true" size={14} />
+          </summary>
+          <nav className="profile-links" aria-label="Profile navigation">
+            <NavLink to="/account" {...preloadProps("/account")} onClick={closeProfile}>{user ? "Account" : "Sign in"}</NavLink>
+            <NavLink to="/stats" {...preloadProps("/stats")} onClick={closeProfile}>Stats</NavLink>
+          </nav>
+        </details>
       </div>
     </header>
     <Outlet />
