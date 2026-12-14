@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { savedCardRef, parseSavedCardRef } from "../src/features/study/saved-cards";
-import { togglePendingSavedCardRemoval } from "../src/features/study/saved-cards-filter";
+import { groupSavedCards, savedCardCategory, togglePendingSavedCardRemoval } from "../src/features/study/saved-cards-filter";
 
 describe("Saved Cards menu removal", () => {
   it("round-trips the stable deck/card reference used for a deferred removal", () => {
@@ -15,5 +15,19 @@ describe("Saved Cards menu removal", () => {
 
     const reselected = togglePendingSavedCardRemoval(pending, ref);
     expect([...reselected]).toEqual([]);
+  });
+});
+
+
+describe("Saved card grouping", () => {
+  it("uses explicit morphology and keeps unknown vocabulary unclassified", () => {
+    const card = { id: "1", deckId: "d", front: "λόγος", back: "word" };
+    expect(savedCardCategory({ ...card, metadata: { partOfSpeech: "noun" } })).toBe("Nouns");
+    expect(savedCardCategory({ ...card, category: "Verb" })).toBe("Verbs");
+    expect(savedCardCategory({ ...card, category: "Translation Helper Vocabulary" })).toBe("Other / unclassified");
+  });
+  it("counts selected cards by category without modifying the input", () => {
+    const items = [{key:"a", label:"a", checked:true, category:"Nouns"}, {key:"b", label:"b", checked:false, category:"Nouns"}, {key:"c", label:"c", checked:true, category:"Verbs"}];
+    expect(groupSavedCards(items).map(group => [group.category, group.cards.length, group.selected])).toEqual([["Nouns",2,1],["Verbs",1,1]]);
   });
 });

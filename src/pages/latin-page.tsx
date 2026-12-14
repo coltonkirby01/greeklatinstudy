@@ -16,7 +16,7 @@ import { loadLocalStudyReviewSetup, normalizeStudyReviewSetup, restoreCardExclus
 import { groupDickinsonCardsByFrequencyRank, matchesVocabularyCard, vocabularyFamily, type OptionalSelection } from "../features/study/latin-study-filters";
 import { MultiSourceStudySession, type StudySourceDefinition } from "../features/study/multi-source-study-session";
 import { loadIncludeSavedCards, saveIncludeSavedCards, savedCardRef, useSavedCards } from "../features/study/saved-cards";
-import { SavedCardsFilter, type SavedCardFilterItem } from "../features/study/saved-cards-filter";
+import { SavedCardsFilter, savedCardCategory, type SavedCardFilterItem } from "../features/study/saved-cards-filter";
 import { SelectedCardsProvider, type SelectedCardPanelItem } from "../features/study/selected-cards-context";
 import { ExactCardGroup, FilterCheckbox, FilterDirectionControl, FilterDisclosure, FilterSection, StudyFilterMenu } from "../features/study/study-filter-menu";
 import type { DeckDefinition, SelectionMode, StudyCard, StudyDirection } from "../features/study/types";
@@ -562,8 +562,10 @@ export function LatinPage() {
       return [{ key, sourceDeck, card }];
     }));
   }, [savedCards.refs, savedSourceDecks]);
-  const savedCardFilterItems = useMemo<SavedCardFilterItem[]>(() => savedCardEntries.map(({ key, card }) => ({
+  const savedCardFilterItems = useMemo<SavedCardFilterItem[]>(() => savedCardEntries.map(({ key, card, sourceDeck }) => ({
     key,
+    category: savedCardCategory(card),
+    source: sourceDeck.title,
     label: (card.rank ? "#" + card.rank + " · " : "") + card.front.split(" — R.")[0],
     checked: includeSavedCards && !excludedCards.refs.has(key),
   })), [excludedCards.refs, includeSavedCards, savedCardEntries]);
@@ -657,18 +659,19 @@ export function LatinPage() {
     excludedCards.setMany(savedCardEntries.map(({ sourceDeck, card }) => ({ deckId: sourceDeck.id, cardId: card.id })), false);
   }
 
-  function changeSavedCardEntry(key: string, checked: boolean) {
-    const entry = savedCardEntries.find((item) => item.key === key);
-    if (!entry) return;
-    if (!checked) {
-      excludedCards.exclude(entry.sourceDeck.id, entry.card.id);
-      return;
-    }
-    if (!includeSavedCards) {
+  function changeSavedCardEntries(keys: readonly string[], checked: boolean) {
+    const targets = new Set(keys);
+    const entries = savedCardEntries.filter(item => targets.has(item.key));
+    if (!entries.length) return;
+    if (checked && !includeSavedCards) {
       setIncludeSavedCards(true);
       excludedCards.setMany(savedCardEntries.map(({ sourceDeck, card }) => ({ deckId: sourceDeck.id, cardId: card.id })), true);
     }
-    excludedCards.restore(entry.sourceDeck.id, entry.card.id);
+    excludedCards.setMany(entries.map(({ sourceDeck, card }) => ({ deckId: sourceDeck.id, cardId: card.id })), !checked);
+  }
+
+  function changeSavedCardEntry(key: string, checked: boolean) {
+    changeSavedCardEntries([key], checked);
   }
 
   function toggleMaterial(material: Material, checked: boolean) {
@@ -814,6 +817,7 @@ export function LatinPage() {
     setVocabularyParts(null);
     setParadigmCards(null);
     excludedCards.clear();
+    setIncludeSavedCards(true);
     translationVocab.selectAll();
   }
 
@@ -845,7 +849,7 @@ export function LatinPage() {
           <FilterDirectionControl direction={direction} onChange={setDirection} />
         </FilterSection>
         <FilterSection title="Quick select" description="Cards you save with the card button or S shortcut are private to your account or this guest browser." onAll={selectAllCards} onNone={deselectAllCards}>
-          <SavedCardsFilter items={savedCardFilterItems} ready={savedCards.ready} onAllChange={changeSavedCards} onItemChange={changeSavedCardEntry} />
+          <SavedCardsFilter items={savedCardFilterItems} ready={savedCards.ready} onAllChange={changeSavedCards} onItemChange={changeSavedCardEntry} onItemsChange={changeSavedCardEntries} />
         </FilterSection>
 
         <TranslationVocabDeckFilter study={translationVocab} />

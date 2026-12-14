@@ -61,7 +61,7 @@ import { loadGreekFilterSelection, saveGreekFilterSelection, migrateGreekPronoun
 import { loadLocalStudyReviewSetup, normalizeStudyReviewSetup, restoreCardExclusions, saveLocalStudyReviewSetup, useSyncedStudySettings, validStringList } from "../features/study/synced-study-settings";
 import { MultiSourceStudySession, type StudySourceDefinition } from "../features/study/multi-source-study-session";
 import { loadIncludeSavedCards, saveIncludeSavedCards, savedCardRef, useSavedCards } from "../features/study/saved-cards";
-import { SavedCardsFilter, type SavedCardFilterItem } from "../features/study/saved-cards-filter";
+import { SavedCardsFilter, savedCardCategory, type SavedCardFilterItem } from "../features/study/saved-cards-filter";
 import { SelectedCardsProvider, type SelectedCardPanelItem } from "../features/study/selected-cards-context";
 import { ExactCardGroup, FilterCheckbox, FilterDirectionControl, FilterDisclosure, FilterSection, StudyFilterMenu } from "../features/study/study-filter-menu";
 import type { DeckDefinition, SelectionMode, StudyCard, StudyDirection } from "../features/study/types";
@@ -669,18 +669,19 @@ export function GreekPage() {
     excludedCards.setMany(savedCardEntries.map(({ sourceDeck, card }) => ({ deckId: sourceDeck.id, cardId: card.id })), false);
   }
 
-  function changeSavedCardEntry(key: string, checked: boolean) {
-    const entry = savedCardEntries.find((item) => item.key === key);
-    if (!entry) return;
-    if (!checked) {
-      excludedCards.exclude(entry.sourceDeck.id, entry.card.id);
-      return;
-    }
-    if (!includeSavedCards) {
+  function changeSavedCardEntries(keys: readonly string[], checked: boolean) {
+    const targets = new Set(keys);
+    const entries = savedCardEntries.filter(item => targets.has(item.key));
+    if (!entries.length) return;
+    if (checked && !includeSavedCards) {
       setIncludeSavedCards(true);
       excludedCards.setMany(savedCardEntries.map(({ sourceDeck, card }) => ({ deckId: sourceDeck.id, cardId: card.id })), true);
     }
-    excludedCards.restore(entry.sourceDeck.id, entry.card.id);
+    excludedCards.setMany(entries.map(({ sourceDeck, card }) => ({ deckId: sourceDeck.id, cardId: card.id })), !checked);
+  }
+
+  function changeSavedCardEntry(key: string, checked: boolean) {
+    changeSavedCardEntries([key], checked);
   }
 
   const foundationCards = useMemo(() => decks?.foundation.cards.filter((card) => {
@@ -728,8 +729,10 @@ export function GreekPage() {
       return [{ key, sourceDeck, card }];
     }));
   }, [decks, savedCards.refs, translationVocab.deck]);
-  const savedCardFilterItems = useMemo<SavedCardFilterItem[]>(() => savedCardEntries.map(({ key, card }) => ({
+  const savedCardFilterItems = useMemo<SavedCardFilterItem[]>(() => savedCardEntries.map(({ key, card, sourceDeck }) => ({
     key,
+    category: savedCardCategory(card),
+    source: sourceDeck.title,
     label: (card.rank ? "#" + card.rank + " · " : "") + card.front,
     checked: includeSavedCards && !excludedCards.refs.has(key),
   })), [excludedCards.refs, includeSavedCards, savedCardEntries]);
@@ -838,8 +841,8 @@ export function GreekPage() {
       <FilterSection title="Study direction" description="Forward and Reverse keep separate review histories, mastery, timing, and scheduling.">
         <FilterDirectionControl direction={direction} onChange={setDirection} />
       </FilterSection>
-      <FilterSection title="Quick select" onAll={() => { setSelected(new Set(allKeys)); excludedCards.clear(); translationVocab.selectAll(); }} onNone={() => { setSelected(new Set()); setIncludeSavedCards(false); translationVocab.selectNone(); }}>
-        <SavedCardsFilter items={savedCardFilterItems} ready={savedCards.ready} onAllChange={changeSavedCards} onItemChange={changeSavedCardEntry} />
+      <FilterSection title="Quick select" onAll={() => { setSelected(new Set(allKeys)); excludedCards.clear(); setIncludeSavedCards(true); translationVocab.selectAll(); }} onNone={() => { setSelected(new Set()); setIncludeSavedCards(false); translationVocab.selectNone(); }}>
+        <SavedCardsFilter items={savedCardFilterItems} ready={savedCards.ready} onAllChange={changeSavedCards} onItemChange={changeSavedCardEntry} onItemsChange={changeSavedCardEntries} />
         <FilterDisclosure title="All Lesson Vocabulary" checked={vocabularyState.checked} mixed={vocabularyState.mixed} onCheckedChange={checked=>changeGroups(allVocabularyKeys,checked)}>
           {lessonConfigs.map(config=>{const sourceDeck=decks[config.vocabularyDeck];return exactGroup(sourceDeck,`Lesson ${config.lesson} Vocabulary`,config.vocabularyKey,sourceDeck.cards);})}
         </FilterDisclosure>
