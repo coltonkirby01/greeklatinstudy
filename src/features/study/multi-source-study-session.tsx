@@ -2,6 +2,7 @@ import { ArrowLeft, Bookmark, ListMinus, Pause, Play, SkipForward } from "lucide
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../auth/auth-context";
+import { useActiveStudyCheckpoint } from "./active-session-checkpoint";
 import { ADAPTIVE_PROFILES, adaptiveNeedBoost, adaptiveRepeatPenalty, constrainAdaptiveCoverage, type AdaptiveStrength } from "./adaptive-settings";
 import { buildConfusableIndex, confusablePartner, confusableSelectedKeys } from "./confusable-cards";
 import { createEnvelope, createModeState, directionalCopy, getCardProgress, maybeUnlockNextBatch, nextSequentialIndex, presentCard, priorityScore, recordReview } from "./engine";
@@ -137,6 +138,8 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
   const [envelopes, setEnvelopes] = useState<Record<string, DeckProgressEnvelope>>({});
   const envelopesRef = useRef<Record<string, DeckProgressEnvelope>>({});
   const persistQueue = useRef<Promise<void>>(Promise.resolve());
+  const failedDecksRef = useRef(new Set<string>());
+  const restoredCheckpointRef = useRef(false);
   const recentSourceIdsRef = useRef<string[]>([]);
   const savedTogglePendingRef = useRef(false);
   const deselectSelectionPendingRef = useRef(false);
@@ -146,6 +149,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
   // Explicit consent to start is local to this mounted study page, not a saved preference.
   const visitStartedRef = useRef(false);
   const visitStartedAtRef = useRef(Date.now());
+  const [visitStartedAt, setVisitStartedAt] = useState(visitStartedAtRef.current);
   const forcedNextRef = useRef<string | null>(null);
   const [ready, setReady] = useState(false);
   const [localReviewMode, setLocalReviewMode] = useState<SelectionMode>("adaptive");
@@ -166,6 +170,14 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
   const [session, setSession] = useState<SessionMeta>(() => resumeSession ?? makeBuiltinSession(sessionLanguage, "learner"));
   const [warmup, setWarmup] = useState<WarmupMeta | null>(null);
   const sessionChoiceInitialized = useRef(Boolean(resumeSession));
+  const checkpoint = useActiveStudyCheckpoint(deck.language === "greek" ? "greek" : "latin", user?.id ?? null, async () => {
+    await persistQueue.current;
+    for (const deckId of [...failedDecksRef.current]) {
+      const loaded = await loadProgressEnvelope(deckId, user);
+      if (loaded.syncError) throw Error(loaded.syncError);
+      failedDecksRef.current.delete(deckId);
+    }
+  });
 
   const sessionDeckIds = useMemo(() => sessionDeckIdsForLanguage(sessionLanguage), [sessionLanguage]);
   const deckIdsKey = useMemo(() => [...new Set([...sessionDeckIds, ...sources.map((source) => source.deck.id)])].sort().join("|"), [sessionDeckIds, sources]);
@@ -179,13 +191,14 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
   ), [currentManagedSession, session.name, sessionLanguage, sources]);
 
   useEffect(() => {
-    if (!ready || sessionChoiceInitialized.current) return;
+    if (!ready || !checkpoint.ready || sessionChoiceInitialized.current) return;
+    if (checkpoint.initial && !resumeSession && checkpoint.initial.signature === selectionSignature) return;
     sessionChoiceInitialized.current = true;
     const latest = mostRecentResumableSession(sessionCatalog);
     if (!latest) return;
     setSession({ id: latest.id, startedAt: latest.startedAt, name: latest.name });
     setNotice(`Continuing ${sessionLabel(latest)}. Adaptive review still uses your full long-term history.`);
-  }, [ready, sessionCatalog]);
+  }, [ready, sessionCatalog, checkpoint.ready, checkpoint.initial, resumeSession, selectionSignature]);
 
   useEffect(() => {
     if (!ready || !sessionChoiceInitialized.current || !sessionWasDeleted(envelopes, session.id)) return;
@@ -215,15 +228,17 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
     setEnvelopes(nextEnvelopes);
     setSyncStatus(user ? "syncing" : "local");
     persistQueue.current = persistQueue.current.catch(() => undefined).then(async () => {
+      if (checkpoint.blocked.current) return;
       await saveProgressEnvelope(nextEnvelope, user);
       if (options?.deleteReviewId) await deleteReviewEvent(user, options.deleteReviewId);
       if (options?.review) {
         const review = options.review;
         await upsertReviewEvent(user, { id: review.reviewId, deckId: source.deck.id, studyKey: source.studyKey, cardId: review.cardId, result: review.result, difficulty: review.difficulty, responseTimeMs: review.responseTimeMs, reviewedAt: nextMode.cards[review.cardId]?.history.at(-1)?.reviewedAt ?? Date.now() });
       }
+      failedDecksRef.current.delete(source.deck.id);
       setSyncStatus(user ? "cloud" : "local");
-    }).catch(() => setSyncStatus("error"));
-  }, [user]);
+    }).catch(() => { failedDecksRef.current.add(source.deck.id); setSyncStatus("error"); });
+  }, [user, checkpoint.blocked]);
 
   useEffect(() => {
     let active = true;
@@ -239,7 +254,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
           if (!envelope.modes[source.studyKey]) envelope = { ...envelope, modes: { ...envelope.modes, [source.studyKey]: createModeState(deckId, source.studyKey, source.deck.cards.length, source.deck.staged) } };
         }
         next[deckId] = envelope;
-        if (loaded.syncError) syncError = true;
+        if (loaded.syncError) { syncError = true; failedDecksRef.current.add(deckId); }
       }
       envelopesRef.current = next; setEnvelopes(next); setReady(true); setSyncStatus(syncError ? "error" : user ? "cloud" : "local");
     });
@@ -393,7 +408,31 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
   function resetUi() { setRevealed(false); setReviewFront(false); setBacktracking(false); setResult(null); setDifficulty(null); setCapturedTimeMs(null); setEditingTransaction(null); setPendingDeselectKey(null); }
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !checkpoint.ready) return;
+    if (!restoredCheckpointRef.current) {
+      restoredCheckpointRef.current = true;
+      const saved = checkpoint.initial;
+      if (saved && !resumeSession && saved.signature === selectionSignature && !sessionWasDeleted(envelopesRef.current, saved.session.id)) {
+        const byKey = new Map(regularCandidates().map(candidate => [candidateKey(candidate), candidate]));
+        const restored = byKey.get(saved.currentKey);
+        if (restored) {
+          sessionChoiceInitialized.current = true; setSession(saved.session);
+          visitStartedAtRef.current = saved.visitStartedAt; setVisitStartedAt(saved.visitStartedAt); visitStartedRef.current = true;
+          shuffleCycleRef.current = saved.shuffle; recentSourceIdsRef.current = saved.recentSourceIds; recentCandidateKeysRef.current = saved.recentCandidateKeys;
+          forcedNextRef.current = saved.forcedNextKey && byKey.has(saved.forcedNextKey) ? saved.forcedNextKey : null;
+          setForcedNextKey(forcedNextRef.current); setWarmup(saved.warmup);
+          if (saved.markedFlash) {
+            const allCards = saved.markedFlash.cycle.originalKeys.flatMap(key => byKey.get(key) ? [byKey.get(key)!] : []);
+            const cards = saved.markedFlash.cycle.activeKeys.flatMap(key => byKey.get(key) ? [byKey.get(key)!] : []);
+            if (cards.length === saved.markedFlash.cycle.activeKeys.length && allCards.length === saved.markedFlash.cycle.originalKeys.length) {
+              setMarkedFlashRun({cards, allCards, cycle:saved.markedFlash.cycle, label:saved.markedFlash.label}); setMarkedFlashComplete(saved.markedFlash.complete);
+            }
+          }
+          resetUi(); setLastTransaction(null); setStartGateOpen(true); setCurrent(restored);
+          setNotice("Resumed saved study session, including this visit’s review progress."); return;
+        }
+      }
+    }
     const savedToggleChangedSelection = savedTogglePendingRef.current;
     const deselectChangedSelection = deselectSelectionPendingRef.current;
     if (savedToggleChangedSelection) savedTogglePendingRef.current = false;
@@ -428,7 +467,16 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
     // persisted current-card pointer represents an unanswered/abandoned card and
     // is advanced exactly like Skip.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, selectionSignature]);
+  }, [ready, checkpoint.ready, selectionSignature]);
+
+  useEffect(() => {
+    if (!ready || !checkpoint.ready || !current || editingTransaction) return;
+    if (!sources.some(source => source.id === current.source.id && source.cards.some(card => card.id === current.card.id))) return;
+    checkpoint.save({version:1, signature:selectionSignature, session, visitStartedAt:visitStartedAtRef.current,
+      currentKey:candidateKey(current), shuffle:shuffleCycleRef.current, recentSourceIds:recentSourceIdsRef.current,
+      recentCandidateKeys:recentCandidateKeysRef.current, forcedNextKey:forcedNextRef.current, warmup,
+      markedFlash:markedFlashRun ? {label:markedFlashRun.label, cycle:markedFlashRun.cycle, complete:markedFlashComplete} : null});
+  }, [ready, checkpoint.ready, checkpoint.save, current, editingTransaction, selectionSignature, session, sources, warmup, markedFlashRun, markedFlashComplete, forcedNextKey, envelopes]);
 
   useEffect(() => {
     if (!savedTogglePendingRef.current) return;
@@ -458,18 +506,18 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
   const sessionProgress = useMemo(() => {
     const items = visibleCandidates.map(({ source, card }) => ({ progress: getCardProgress(states.get(source.id) ?? modeFor(source), card.id) }));
     return selectedPoolVisitProgress(items, visitStartedAtRef.current, selectedCardCount);
-  }, [modeFor, selectedCardCount, states, visibleCandidates]);
+  }, [modeFor, selectedCardCount, states, visibleCandidates, visitStartedAt]);
   const stats = sessionProgress.stats;
   const priority = useMemo(() => visibleCandidates.map(({ source, card }) => ({ card, progress: getCardProgress(states.get(source.id) ?? modeFor(source), card.id), score: priorityScore(card, states.get(source.id) ?? modeFor(source), { ignoreRecency: true }) })).sort((a, b) => b.score - a.score).slice(0, 10), [modeFor, states, visibleCandidates]);
   const sourceByCard = useMemo(() => new Map(sources.flatMap((source) => source.cards.map((card) => [`${card.deckId}:${card.id}`, source] as const))), [sources]);
   const coverageRemaining = useMemo<SidebarStudyItem[]>(() => visibleCandidates
     .filter((candidate) => candidateKey(candidate) !== (current ? candidateKey(current) : ""))
     .filter(({ source, card }) => !reviewedDuringVisit(states.get(source.id) ?? modeFor(source), card.id, visitStartedAtRef.current))
-    .map((candidate) => ({ key: candidateKey(candidate), label: compactText(candidate.card.front) })), [current, modeFor, states, visibleCandidates]);
+    .map((candidate) => ({ key: candidateKey(candidate), label: compactText(candidate.card.front) })), [current, modeFor, states, visibleCandidates, visitStartedAt]);
   const everWrongCandidates = useMemo(() => visibleCandidates.filter(({ source, card }) =>
-    wasMarkedDuringVisit(getCardProgress(states.get(source.id) ?? modeFor(source), card.id), visitStartedAtRef.current, "wrong")), [visibleCandidates, states, modeFor]);
+    wasMarkedDuringVisit(getCardProgress(states.get(source.id) ?? modeFor(source), card.id), visitStartedAtRef.current, "wrong")), [visibleCandidates, states, modeFor, visitStartedAt]);
   const markedHardCandidates = useMemo(() => visibleCandidates.filter(({ source, card }) =>
-    wasMarkedDuringVisit(getCardProgress(states.get(source.id) ?? modeFor(source), card.id), visitStartedAtRef.current, "hard")), [visibleCandidates, states, modeFor]);
+    wasMarkedDuringVisit(getCardProgress(states.get(source.id) ?? modeFor(source), card.id), visitStartedAtRef.current, "hard")), [visibleCandidates, states, modeFor, visitStartedAt]);
   const everWrongCards = useMemo<SidebarStudyItem[]>(() => everWrongCandidates.map((candidate) =>
     ({ key: candidateKey(candidate), label: markedFlashCardLabel(candidate) })), [everWrongCandidates]);
   const markedHardCards = useMemo<SidebarStudyItem[]>(() => markedHardCandidates.map((candidate) =>
@@ -555,6 +603,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
   function startNewSession() {
     sessionChoiceInitialized.current = true;
     clearResumeUrl();
+    visitStartedAtRef.current = Date.now(); setVisitStartedAt(visitStartedAtRef.current);
     setMarkedFlashRun(null); setMarkedFlashComplete(false); setWarmup(null); setSession(makeCustomSession()); setLastTransaction(null); resetUi(); setStartGateOpen(true);
     const selected = chooseNext(current, selectionMode, false, regularCandidates());
     if (selected) present(selected);
@@ -593,7 +642,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
     setNotice("Previous grade undone. Choose the corrected result and save it.");
   }
   function saveNext() {
-    if (!current || !result || !difficulty || markedFlashComplete) return;
+    if (!current || !result || !difficulty || markedFlashComplete || checkpoint.blocked.current) return;
     const source = current.source, state = modeFor(source), reviewedAt = Date.now(), reviewId = editingTransaction?.reviewId ?? crypto.randomUUID(), responseTimeMs = capturedTimeMs ?? timer.capture();
     const beforeState = editingTransaction?.beforeState ?? structuredClone(state);
     const activityKind: StudyActivityKind = editingTransaction?.activityKind ?? (warmup ? "warmup" : "study");
@@ -756,7 +805,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
     window.addEventListener("keydown", keydown); return () => window.removeEventListener("keydown", keydown);
   });
 
-  if (!ready) return <div className="study-loading panel-surface" role="status"><span className="loading-mark">A</span><p>Preparing study…</p></div>;
+  if (!ready || !checkpoint.ready) return <div className="study-loading panel-surface" role="status"><span className="loading-mark">A</span><p>Preparing study…</p></div>;
   if (!current || !copy) return <div className="study-loading panel-surface" role="status"><span className="loading-mark">A</span><p>No cards match these selections. Open Choose cards and widen the study set.</p></div>;
   const showingAnswer = revealed && !reviewFront;
   const gated = startGateOpen && !revealed && !editingTransaction && !markedFlashComplete;
@@ -797,6 +846,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
             <label className="compact-select-label"><span className="sr-only">Study session</span><select value={sessionControlValue} disabled={Boolean(editingTransaction) || Boolean(markedFlashRun)} onChange={(event) => { const value = event.target.value; if (value === "__new__") startNewSession(); else if (value !== "__current__") continueSession(value); }}><option value="__current__">{markedFlashRun ? `${markedFlashRun.label} flash` : currentSessionName}</option><option value="__new__">Start new custom session</option>{selectableSessions.map((item) => <option key={item.id} value={item.id} disabled={item.inferred}>{sessionLabel(item)}</option>)}</select></label>
           </div>
         </div>
+        {user && <p className="initial-completion-note" role="status">Session: {checkpoint.status === "synced" ? "synced to account" : checkpoint.status === "saving" ? "saving…" : checkpoint.status === "conflict" ? "changed on another device — reload to resume" : "saved on this device; cloud retry when online"} {checkpoint.status === "conflict" && <button type="button" className="small-outline-button" onClick={() => window.location.reload()}>Resume account session</button>}</p>}
         {notice && <button className="inline-notice" type="button" onClick={() => setNotice(null)}>{notice}</button>}
         {selectionMode === "confusables" && confusableCardCount < 2 && !markedFlashRun && <p className="initial-completion-note" role="status">No matching vocabulary pairs remain in the selection. Broaden Choose cards or switch modes; regular Adaptive reviews continue in the meantime.</p>}
         <StudyCardFaces revealed={revealed} showingAnswer={showingAnswer} backtracking={backtracking} onReveal={reveal} onFlip={toggleReviewFace} front={front} back={backFace} frontControls={frontControls} />

@@ -460,6 +460,7 @@ export function LatinPage() {
     paradigmCards: paradigmCards === null ? null : [...paradigmCards].sort(),
     excludedCardRefs: [...excludedCards.refs].sort(),
     includeSavedCards,
+    translationVocabEnabled: translationVocab.enabled,
     direction,
     reviewMode,
     adaptiveStrength,
@@ -475,6 +476,7 @@ export function LatinPage() {
     const exclusions = restoreCardExclusions(stored.excludedCardRefs);
     if (exclusions) excludedCards.replace(exclusions);
     if (typeof stored.includeSavedCards === "boolean") setIncludeSavedCards(stored.includeSavedCards);
+    if (typeof stored.translationVocabEnabled === "boolean") translationVocab.setEnabled(stored.translationVocabEnabled);
     const setup = normalizeStudyReviewSetup(stored);
     setDirection(setup.direction);
     setReviewMode(setup.reviewMode);
@@ -1038,8 +1040,9 @@ export function LatinPage() {
       </StudyFilterMenu>
 
       {cloudSettings.error && <div className="inline-alert">Study preferences were not synced: {cloudSettings.error}</div>}
-      {vocabularyDeck && cloudSettings.ready ? (
+      {vocabularyDeck && cloudSettings.ready && savedCards.ready && translationVocab.ready ? (
         <SelectedCardsProvider items={currentlySelectedItems} onChange={(item, checked) => checked ? excludedCards.restore(item.deckId, item.cardId) : excludedCards.exclude(item.deckId, item.cardId)}><MultiSourceStudySession
+          key={user?.id ?? "guest"}
           deck={virtualDeck}
           sources={sources}
           resetKey={resetKey}

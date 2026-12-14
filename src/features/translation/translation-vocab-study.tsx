@@ -36,6 +36,7 @@ export type TranslationVocabStudyState = {
   ready: boolean;
   error: string | null;
   enabled: boolean;
+  setEnabled(enabled: boolean): void;
   selectedCount: number;
   signature: string;
   selectAll(): void;
@@ -127,6 +128,7 @@ export function useTranslationVocabStudy(
     ready,
     error,
     enabled,
+    setEnabled,
     selectedCount: selectedCards.length,
     signature,
     selectAll,
