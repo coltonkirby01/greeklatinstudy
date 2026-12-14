@@ -2,6 +2,7 @@ import { useEffect, useCallback, useRef, useState } from "react";
 import type { Json } from "../../lib/database.types";
 import type { MarkedFlashCycle } from "./marked-flash-cycle";
 import type { ShuffleCycleState } from "./shuffle-cycle";
+import { canonicalSettingsJson } from "./synced-study-settings";
 type Language = "greek" | "latin";
 type Meta = { id: string; startedAt: number; name?: string };
 export type Checkpoint = {
@@ -89,7 +90,7 @@ export function useActiveStudyCheckpoint(language: Language, userId: string | nu
     writing.current = true; setStatus("saving");
     try {
       while (run === generation.current && !blocked.current && entry.current?.dirty) {
-        const pending = entry.current;
+        const pending: Local = entry.current;
         const remote = await readCloud(language, userId);
         if (run !== generation.current) return;
         if (remote?.revision !== pending.revision) {
@@ -131,7 +132,7 @@ export function useActiveStudyCheckpoint(language: Language, userId: string | nu
   }, [key, language, userId]);
   const save = useCallback((checkpoint: Checkpoint) => {
     if (loaded?.key !== key || blocked.current) return;
-    if (JSON.stringify(entry.current?.checkpoint) !== JSON.stringify(checkpoint)) {
+    if (canonicalSettingsJson(entry.current?.checkpoint) !== canonicalSettingsJson(checkpoint)) {
       entry.current = {checkpoint, revision:crypto.randomUUID(), baseRevision:entry.current?.baseRevision ?? null, dirty:Boolean(userId)};
       store(key, entry.current);
     }
