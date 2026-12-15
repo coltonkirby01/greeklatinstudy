@@ -89,6 +89,42 @@ describe("shuffle study order", () => {
     expect(new Set([first.key!, ...visits])).toEqual(new Set(changedKeys));
   });
 
+  it("does not repeat visited cards after multiple selection changes within a mixed pass", () => {
+    const keys = ["lesson1:a", "lesson2:b", "lesson3:c", "lesson4:d", "lesson5:e"];
+    let state = emptyShuffleCycle();
+    const visited: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      const next = nextShuffleKey(keys, state, { random: () => 0.5 });
+      state = next.state;
+      visited.push(next.key!);
+    }
+    const removed = state.remaining[0];
+    const changed = [...keys.filter(key => key !== removed), "lesson6:f"];
+    state = reconcileShuffleCycle(changed, state, visited[1], () => 0.2);
+    expect(state.remaining).not.toContain(visited[0]);
+    expect(state.remaining).not.toContain(visited[1]);
+    expect(state.remaining).not.toContain(removed);
+    const remaining = changed.filter(key => !visited.includes(key));
+    const drawn: string[] = [];
+    for (let i = 0; i < remaining.length; i++) {
+      const next = nextShuffleKey(changed, state, { random: () => 0.3 });
+      state = next.state;
+      drawn.push(next.key!);
+    }
+    expect(new Set(drawn)).toEqual(new Set(remaining));
+    expect(state.remaining).toHaveLength(0);
+  });
+
+  it("counts a manually queued card as visited without losing other cards", () => {
+    const keys = ["a", "b", "c", "d"];
+    const first = nextShuffleKey(keys, emptyShuffleCycle(), { random: () => 0.4 });
+    const forced = first.state.remaining[1];
+    const reconciled = reconcileShuffleCycle(keys, first.state, forced, () => 0.5);
+    expect(reconciled.remaining).toHaveLength(2);
+    expect(reconciled.remaining).not.toContain(forced);
+    expect(new Set([first.key, forced, ...reconciled.remaining])).toEqual(new Set(keys));
+  });
+
   it("forces a fresh pattern when the random source would repeat the prior cycle", () => {
     const keys = ["a", "b", "c", "d"];
     const first = shuffledCycleOrder(keys, [], undefined, () => 0.25);
