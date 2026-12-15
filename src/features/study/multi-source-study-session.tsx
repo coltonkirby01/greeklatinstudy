@@ -45,6 +45,7 @@ type Props = {
   direction: StudyDirection;
   resetKey: string;
   resumeSession?: SessionMeta | null;
+  workspace?: SessionMeta;
   cardMeta?: (card: StudyCard, source: StudySourceDefinition) => string;
   renderFront?: (card: StudyCard, copy: DirectionalCardCopy, source: StudySourceDefinition) => ReactNode;
   renderBack?: (card: StudyCard, copy: DirectionalCardCopy, source: StudySourceDefinition) => ReactNode;
@@ -133,7 +134,7 @@ function avoidRecentlyPresentedCandidates(candidates: Candidate[], modeFor: (sou
   return filtered.length >= minimumPool ? filtered : candidates;
 }
 
-export function MultiSourceStudySession({ deck, sources, direction, resetKey, resumeSession, renderFront, renderBack, priorityPrompt, savedCardRefs, onToggleSavedCard, onDeselectCard, onRestoreCard, reviewMode, onReviewModeChange, reviewAdaptiveStrength, onReviewAdaptiveStrengthChange }: Props) {
+export function MultiSourceStudySession({ deck, sources, direction, resetKey, resumeSession, workspace, renderFront, renderBack, priorityPrompt, savedCardRefs, onToggleSavedCard, onDeselectCard, onRestoreCard, reviewMode, onReviewModeChange, reviewAdaptiveStrength, onReviewAdaptiveStrengthChange }: Props) {
   const { user } = useAuth();
   const sessionLanguage: "Greek" | "Latin" = deck.language === "greek" ? "Greek" : "Latin";
   const [envelopes, setEnvelopes] = useState<Record<string, DeckProgressEnvelope>>({});
@@ -169,9 +170,9 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
   const [capturedTimeMs, setCapturedTimeMs] = useState<number | null>(null), [lastTransaction, setLastTransaction] = useState<MixedReviewTransaction | null>(null), [editingTransaction, setEditingTransaction] = useState<MixedReviewTransaction | null>(null);
   const [, setSyncStatus] = useState<SyncStatus>("loading"), [notice, setNotice] = useState<string | null>(() => resumeSession ? "Continuing the selected past session. Your long-term memory and adaptive priorities are unchanged." : null);
   const [backtracking, setBacktracking] = useState(false), [startGateOpen, setStartGateOpen] = useState(true);
-  const [session, setSession] = useState<SessionMeta>(() => resumeSession ?? makeBuiltinSession(sessionLanguage, "learner"));
+  const [session, setSession] = useState<SessionMeta>(() => workspace ?? resumeSession ?? makeBuiltinSession(sessionLanguage, "learner"));
   const [warmup, setWarmup] = useState<WarmupMeta | null>(null);
-  const sessionChoiceInitialized = useRef(Boolean(resumeSession));
+  const sessionChoiceInitialized = useRef(Boolean(resumeSession || workspace));
   const checkpoint = useActiveStudyCheckpoint(deck.language === "greek" ? "greek" : "latin", user?.id ?? null, async () => {
     await persistQueue.current;
     for (const deckId of [...failedDecksRef.current]) {
@@ -179,7 +180,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
       if (loaded.syncError) throw Error(loaded.syncError);
       failedDecksRef.current.delete(deckId);
     }
-  });
+  }, workspace?.id);
 
   const sessionDeckIds = useMemo(() => sessionDeckIdsForLanguage(sessionLanguage), [sessionLanguage]);
   const deckIdsKey = useMemo(() => [...new Set([...sessionDeckIds, ...sources.map((source) => source.deck.id)])].sort().join("|"), [sessionDeckIds, sources]);
@@ -189,8 +190,8 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
   const currentSessionName = useMemo(() => currentSessionDisplayName(
     sessionLanguage,
     currentManagedSession?.sources ?? sources.map((source) => source.label),
-    currentManagedSession?.name ?? session.name,
-  ), [currentManagedSession, session.name, sessionLanguage, sources]);
+    workspace?.name ?? currentManagedSession?.name ?? session.name,
+  ), [currentManagedSession, session.name, sessionLanguage, sources, workspace?.name]);
 
   useEffect(() => {
     if (!ready || !checkpoint.ready || sessionChoiceInitialized.current) return;
@@ -203,7 +204,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
   }, [ready, sessionCatalog, checkpoint.ready, checkpoint.initial, resumeSession, selectionSignature]);
 
   useEffect(() => {
-    if (!ready || !sessionChoiceInitialized.current || !sessionWasDeleted(envelopes, session.id)) return;
+    if (workspace || !ready || !sessionChoiceInitialized.current || !sessionWasDeleted(envelopes, session.id)) return;
     clearResumeUrl();
     const latest = mostRecentResumableSession(sessionCatalog);
     if (latest) {
@@ -419,7 +420,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
         const byKey = new Map(regularCandidates().map(candidate => [candidateKey(candidate), candidate]));
         const restored = byKey.get(saved.currentKey);
         if (restored) {
-          sessionChoiceInitialized.current = true; setSession(saved.session);
+          sessionChoiceInitialized.current = true; setSession(workspace ?? saved.session);
           visitStartedAtRef.current = saved.visitStartedAt; setVisitStartedAt(saved.visitStartedAt); visitStartedRef.current = true;
           shuffleCycleRef.current = saved.shuffle; recentSourceIdsRef.current = saved.recentSourceIds; recentCandidateKeysRef.current = saved.recentCandidateKeys;
           forcedNextRef.current = saved.forcedNextKey && byKey.has(saved.forcedNextKey) ? saved.forcedNextKey : null;
@@ -670,7 +671,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
     const beforeState = editingTransaction?.beforeState ?? structuredClone(state);
     const activityKind: StudyActivityKind = editingTransaction?.activityKind ?? (warmup ? "warmup" : "study");
     const activeMeta = activityKind === "warmup" && warmup ? warmup : session;
-    const sessionId = editingTransaction?.sessionId ?? activeMeta.id, sessionStartedAt = editingTransaction?.sessionStartedAt ?? activeMeta.startedAt, sessionName = editingTransaction?.sessionName ?? activeMeta.name;
+    const sessionId = editingTransaction?.sessionId ?? activeMeta.id, sessionStartedAt = editingTransaction?.sessionStartedAt ?? activeMeta.startedAt, sessionName = workspace && activityKind === "study" ? workspace.name : editingTransaction?.sessionName ?? activeMeta.name;
     let next = recordReview(state, current.card, { id: reviewId, result, difficulty, responseTimeMs, reviewedAt, sessionId, sessionStartedAt, sessionName, activityKind });
     next = maybeUnlockNextBatch(next, source.deck.cards, source.deck.staged, reviewedAt);
     const shouldDeselect = Boolean(onDeselectCard && pendingDeselectKey === candidateKey(current));
@@ -878,7 +879,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
             </div>
             <label className="compact-select-label"><span className="sr-only">Card order</span><select data-study-control="card-order" value={selectionMode} disabled={Boolean(markedFlashRun)} onChange={(event) => changeOrder(event.target.value as SelectionMode)}><option value="adaptive">Adaptive</option><option value="sequential">Sequential</option><option value="shuffle">Shuffle</option><option value="confusables" disabled={confusableCardCount < 2}>Confusables ({confusableCardCount})</option></select></label>
             {selectionMode === "adaptive" ? <label className="compact-select-label"><span className="sr-only">Adaptive repetition strength</span><select value={adaptiveStrength} disabled={Boolean(markedFlashRun)} onChange={(event) => setAdaptiveStrength(Number(event.target.value) as AdaptiveStrength)}><option value={1}>1: Diverse</option><option value={2}>2: Standard</option><option value={3}>3: Concentrated</option></select></label> : <span aria-hidden="true" />}
-            <label className="compact-select-label"><span className="sr-only">Study session</span><select value={sessionControlValue} disabled={Boolean(editingTransaction) || Boolean(markedFlashRun)} onChange={(event) => { const value = event.target.value; if (value === "__new__") startNewSession(); else if (value !== "__current__") continueSession(value); }}><option value="__current__">{markedFlashRun ? `${markedFlashRun.label} flash` : currentSessionName}</option><option value="__new__">Start new custom session</option>{selectableSessions.map((item) => <option key={item.id} value={item.id} disabled={item.inferred}>{sessionLabel(item)}</option>)}</select></label>
+            {workspace ? <span className="compact-select-label">{workspace.name}</span> : <label className="compact-select-label"><span className="sr-only">Study session</span><select value={sessionControlValue} disabled={Boolean(editingTransaction) || Boolean(markedFlashRun)} onChange={(event) => { const value = event.target.value; if (value === "__new__") startNewSession(); else if (value !== "__current__") continueSession(value); }}><option value="__current__">{markedFlashRun ? `${markedFlashRun.label} flash` : currentSessionName}</option><option value="__new__">Start new custom session</option>{selectableSessions.map((item) => <option key={item.id} value={item.id} disabled={item.inferred}>{sessionLabel(item)}</option>)}</select></label>}
           </div>
         </div>
         {notice && <button className="inline-notice" type="button" onClick={() => setNotice(null)}>{notice}</button>}
