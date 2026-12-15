@@ -19,14 +19,14 @@ type Exclusions = {
 
 const preferenceKey = (language: TranslationHelperLanguage) => `greeklatinstudy:${language}:translation-helper-vocab-enabled:v1`;
 
-function loadEnabled(language: TranslationHelperLanguage) {
+function loadEnabled(language: TranslationHelperLanguage, storage?: Pick<Storage, "getItem">) {
   if (typeof localStorage === "undefined") return false;
-  try { return localStorage.getItem(preferenceKey(language)) === "true"; } catch { return false; }
+  try { return (storage ?? localStorage).getItem(preferenceKey(language)) === "true"; } catch { return false; }
 }
 
-function saveEnabled(language: TranslationHelperLanguage, enabled: boolean) {
+function saveEnabled(language: TranslationHelperLanguage, enabled: boolean, storage?: Pick<Storage, "setItem">) {
   if (typeof localStorage === "undefined") return;
-  try { localStorage.setItem(preferenceKey(language), String(enabled)); } catch { /* Ignore unavailable browser storage. */ }
+  try { (storage ?? localStorage).setItem(preferenceKey(language), String(enabled)); } catch { /* Ignore unavailable browser storage. */ }
 }
 
 export type TranslationVocabStudyState = {
@@ -50,13 +50,14 @@ export function useTranslationVocabStudy(
   user: User | null,
   direction: StudyDirection,
   exclusions: Exclusions,
+  storage?: Pick<Storage, "getItem" | "setItem">,
 ): TranslationVocabStudyState {
   const [entries, setEntries] = useState<Awaited<ReturnType<typeof listTranslationVocabEntries>>>([]);
   const [ready, setReady] = useState(!user);
   const [error, setError] = useState<string | null>(null);
-  const [enabled, setEnabled] = useState(() => loadEnabled(language));
+  const [enabled, setEnabled] = useState(() => loadEnabled(language, storage));
 
-  useEffect(() => { saveEnabled(language, enabled); }, [enabled, language]);
+  useEffect(() => { saveEnabled(language, enabled, storage); }, [enabled, language, storage]);
 
   useEffect(() => {
     let cancelled = false;
