@@ -149,22 +149,23 @@ export function sessionProgressSummary(items: readonly SessionProgressItem[], se
  * progress resets without deleting or rewriting any persisted review history.
  */
 /** Use precisely the same page-visit review predicate as the Ever wrong/Marked hard tiles. */
-export function wasMarkedDuringVisit(progress: CardProgress, visitStartedAt: number, kind: "wrong" | "hard"): boolean {
+export function wasMarkedDuringVisit(progress: CardProgress, visitStartedAt: number, kind: "wrong" | "hard", sessionId?: string): boolean {
   return progress.history.some((review) =>
     review.reviewedAt >= visitStartedAt &&
+    (!sessionId || review.sessionId === sessionId) &&
     (review.activityKind ?? "study") === "study" &&
     !review.statsExcluded &&
     (kind === "wrong" ? review.result === "wrong" : review.difficulty === "hard"));
 }
 
-export function visitProgressSummary(items: readonly SessionProgressItem[], visitStartedAt: number): SessionProgressSummary {
-  return progressSummary(items, (review) => review.reviewedAt >= visitStartedAt && (review.activityKind ?? "study") === "study" && !review.statsExcluded);
+export function visitProgressSummary(items: readonly SessionProgressItem[], visitStartedAt: number, sessionId?: string): SessionProgressSummary {
+  return progressSummary(items, (review) => review.reviewedAt >= visitStartedAt && (!sessionId || review.sessionId === sessionId) && (review.activityKind ?? "study") === "study" && !review.statsExcluded);
 }
 
 /** Count every selected card in visit coverage, while actual review stats
  * remain restricted to the currently unlocked study candidates. */
-export function selectedPoolVisitProgress(items: readonly SessionProgressItem[], visitStartedAt: number, selectedTotal: number): SessionProgressSummary {
-  const summary = visitProgressSummary(items, visitStartedAt);
+export function selectedPoolVisitProgress(items: readonly SessionProgressItem[], visitStartedAt: number, selectedTotal: number, sessionId?: string): SessionProgressSummary {
+  const summary = visitProgressSummary(items, visitStartedAt, sessionId);
   const total = Math.max(items.length, selectedTotal);
   return {
     ...summary,

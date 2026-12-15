@@ -1,3 +1,5 @@
+import { StudyWorkspaces, workspaceScope, type StudyWorkspace, type WorkspaceStorage } from "../features/study/study-workspaces";
+import type { ReactNode as WorkspaceReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { loadLatinDeck } from "../data/builtin-decks";
@@ -415,6 +417,9 @@ function ParticipleDeckFilters({
 }
 
 export function LatinPage() {
+  return <StudyWorkspaces language="latin">{props => <LatinWorkspacePage {...props}/>}</StudyWorkspaces>;
+}
+function LatinWorkspacePage({workspace, storage, controls}: {workspace:StudyWorkspace;storage:WorkspaceStorage;controls:WorkspaceReactNode}) {
   const { value: vocabularyDeck, error: vocabularyError } = useAsync(loadLatinDeck, []);
   const { value: activeParadigmDeck, error: activeParadigmError } = useAsync(loadLatinActiveIndicativeParadigmsDeck, []);
   const { value: activeSubjunctiveDeck, error: activeSubjunctiveError } = useAsync(loadLatinActiveSubjunctiveParadigmsDeck, []);
@@ -424,18 +429,18 @@ export function LatinPage() {
   const { value: participlesDeck, error: participlesError } = useAsync(loadLatinParticiplesDeck, []);
   const { user } = useAuth();
   const savedCards = useSavedCards("latin", user);
-  const excludedCards = useCardExclusions("latin");
+  const excludedCards = useCardExclusions("latin", storage);
   const [searchParams] = useSearchParams();
-  const [initialFilters] = useState(loadLatinFilterPreferences);
-  const [initialReviewSetup] = useState(() => loadLocalStudyReviewSetup("latin"));
+  const [initialFilters] = useState(() => { const filters = loadLatinFilterPreferences(storage); return workspaceScope(workspace) && storage.getItem("greeklatinstudy:latin-filters:v1") === null ? {...filters, materials:new Set<Material>()} : filters; });
+  const [initialReviewSetup] = useState(() => loadLocalStudyReviewSetup("latin", storage));
   const [direction, setDirection] = useState<StudyDirection>(initialReviewSetup.direction);
   const [reviewMode, setReviewMode] = useState<SelectionMode>(initialReviewSetup.reviewMode);
   const [adaptiveStrength, setAdaptiveStrength] = useState<1 | 2 | 3>(initialReviewSetup.adaptiveStrength);
   const [materials, setMaterials] = useState<Set<Material>>(() => new Set(initialFilters.materials));
   const [vocabularyParts, setVocabularyParts] = useState<OptionalSelection>(() => initialFilters.vocabularyParts === null ? null : new Set(initialFilters.vocabularyParts));
   const [paradigmCards, setParadigmCards] = useState<OptionalSelection>(() => initialFilters.paradigmCards === null ? null : new Set(initialFilters.paradigmCards));
-  const [includeSavedCards, setIncludeSavedCards] = useState(() => loadIncludeSavedCards("latin"));
-  const translationVocab = useTranslationVocabStudy("latin", user, direction, excludedCards);
+  const [includeSavedCards, setIncludeSavedCards] = useState(() => loadIncludeSavedCards("latin", storage));
+  const translationVocab = useTranslationVocabStudy("latin", user, direction, excludedCards, storage);
 
   const resumeSession = useMemo(() => {
     const id = searchParams.get("session");
@@ -448,10 +453,10 @@ export function LatinPage() {
       materials: new Set(materials),
       vocabularyParts: vocabularyParts === null ? null : new Set(vocabularyParts),
       paradigmCards: paradigmCards === null ? null : new Set(paradigmCards),
-    });
-  }, [materials, paradigmCards, vocabularyParts]);
-  useEffect(() => { saveIncludeSavedCards("latin", includeSavedCards); }, [includeSavedCards]);
-  useEffect(() => { saveLocalStudyReviewSetup("latin", { direction, reviewMode, adaptiveStrength }); }, [direction, reviewMode, adaptiveStrength]);
+    }, storage);
+  }, [materials, paradigmCards, vocabularyParts, storage]);
+  useEffect(() => { saveIncludeSavedCards("latin", includeSavedCards, storage); }, [includeSavedCards]);
+  useEffect(() => { saveLocalStudyReviewSetup("latin", { direction, reviewMode, adaptiveStrength }, storage); }, [direction, reviewMode, adaptiveStrength]);
 
   const cloudSettings = useSyncedStudySettings("latin", user, {
     version: 1,
@@ -481,7 +486,7 @@ export function LatinPage() {
     setDirection(setup.direction);
     setReviewMode(setup.reviewMode);
     setAdaptiveStrength(setup.adaptiveStrength);
-  });
+  }, workspaceScope(workspace));
 
   const vocabularyGroups = useMemo(() => {
     const groups = new Map<string, Array<{ value: string; count: number }>>();
@@ -840,6 +845,7 @@ export function LatinPage() {
         <div><h1>Latin</h1></div>
       </div>
 
+      {controls}
       {!user && <div className="guest-banner"><span>You are studying as a guest. Progress stays on this device.</span><Link to="/account">Sign in to sync</Link></div>}
       {(vocabularyError || paradigmError || savedCards.error || translationVocab.error) && <div className="inline-alert">{vocabularyError ?? paradigmError ?? savedCards.error ?? translationVocab.error}</div>}
 
@@ -1051,7 +1057,8 @@ export function LatinPage() {
           onReviewModeChange={setReviewMode}
           reviewAdaptiveStrength={adaptiveStrength}
           onReviewAdaptiveStrengthChange={setAdaptiveStrength}
-          resumeSession={resumeSession}
+          resumeSession={workspaceScope(workspace) ? null : resumeSession}
+          workspace={workspaceScope(workspace) ? workspace : undefined}
           savedCardRefs={savedCards.refs}
           onToggleSavedCard={savedCards.toggleSaved}
           onDeselectCard={excludedCards.exclude}

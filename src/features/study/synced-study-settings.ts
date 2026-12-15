@@ -11,7 +11,7 @@ const DEFAULT_REVIEW_SETUP: StudyReviewSetup = { direction: "forward", reviewMod
 const modes: readonly SelectionMode[] = ["adaptive", "sequential", "shuffle", "confusables"];
 const localReviewKey = (language: StudyLanguage) => "greeklatinstudy:" + language + ":review-setup:v1";
 // Separate from actual progress envelopes; user_deck_states already enforces per-user RLS.
-const accountDeckKey = (language: StudyLanguage) => "account-study-settings:" + language;
+const accountDeckKey = (language: StudyLanguage, scope?: string) => "account-study-settings:" + language + (scope ? ":" + scope : "");
 
 export function normalizeStudyReviewSetup(value: unknown): StudyReviewSetup {
   if (!value || typeof value !== "object" || Array.isArray(value)) return { ...DEFAULT_REVIEW_SETUP };
@@ -62,21 +62,21 @@ export function restoreCardExclusions(value: unknown): CardSelectionRef[] | null
   });
 }
 
-async function readAccountStudySettings(language: StudyLanguage, userId: string): Promise<unknown | null> {
+async function readAccountStudySettings(language: StudyLanguage, userId: string, scope?: string): Promise<unknown | null> {
   const { supabase } = await import("../../lib/supabase");
   if (!supabase) throw new Error("Account sync is not configured.");
   const { data, error } = await supabase.from("user_deck_states")
-    .select("state").eq("user_id", userId).eq("deck_id", accountDeckKey(language)).maybeSingle();
+    .select("state").eq("user_id", userId).eq("deck_id", accountDeckKey(language, scope)).maybeSingle();
   if (error) throw error;
   return data?.state ?? null;
 }
 
-async function writeAccountStudySettings(language: StudyLanguage, userId: string, settings: object): Promise<void> {
+async function writeAccountStudySettings(language: StudyLanguage, userId: string, settings: object, scope?: string): Promise<void> {
   const { supabase } = await import("../../lib/supabase");
   if (!supabase) throw new Error("Account sync is not configured.");
   const { error } = await supabase.from("user_deck_states").upsert({
     user_id: userId,
-    deck_id: accountDeckKey(language),
+    deck_id: accountDeckKey(language, scope),
     state: settings as unknown as Json,
     updated_at: new Date().toISOString(),
   }, { onConflict: "user_id,deck_id" });
@@ -95,6 +95,7 @@ export function useSyncedStudySettings<T extends object>(
   user: User | null,
   settings: T,
   applyCloudSettings: (value: unknown) => void,
+  scope?: string,
 ) {
   const userId = user?.id ?? null;
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
@@ -116,14 +117,14 @@ export function useSyncedStudySettings<T extends object>(
     lastSavedRef.current = null;
     if (!userId) return;
     void (async () => {
-      const cloud = await readAccountStudySettings(language, userId);
+      const cloud = await readAccountStudySettings(language, userId, scope);
       if (generationRef.current !== generation) return;
       if (cloud !== null) {
         lastSavedRef.current = canonicalSettingsJson(cloud);
         applyRef.current(cloud);
       } else {
         const firstSettings = localRef.current;
-        await writeAccountStudySettings(language, userId, firstSettings);
+        await writeAccountStudySettings(language, userId, firstSettings, scope);
         if (generationRef.current !== generation) return;
         lastSavedRef.current = canonicalSettingsJson(firstSettings);
       }
@@ -135,7 +136,7 @@ export function useSyncedStudySettings<T extends object>(
       setLoadedFor(userId); // Offline: keep the local setup usable.
     });
     return () => { generationRef.current += 1; };
-  }, [language, userId]);
+  }, [language, userId, scope]);
 
   useEffect(() => {
     if (!userId || !ready || error || serialized === lastSavedRef.current) return;
@@ -143,7 +144,7 @@ export function useSyncedStudySettings<T extends object>(
     const timeout = window.setTimeout(() => {
       saveQueueRef.current = saveQueueRef.current.catch(() => undefined).then(async () => {
         if (generation !== generationRef.current) return;
-        await writeAccountStudySettings(language, userId, settings);
+        await writeAccountStudySettings(language, userId, settings, scope);
         if (generation !== generationRef.current) return;
         lastSavedRef.current = serialized;
         setError(null);
@@ -153,7 +154,7 @@ export function useSyncedStudySettings<T extends object>(
       });
     }, 180);
     return () => window.clearTimeout(timeout);
-  }, [language, userId, ready, error, serialized]);
+  }, [language, userId, scope, ready, error, serialized]);
 
   useEffect(() => {
     if (!userId || !ready || error) return;
@@ -162,7 +163,7 @@ export function useSyncedStudySettings<T extends object>(
     const refresh = () => {
       if (refreshing || canonicalSettingsJson(localRef.current) !== lastSavedRef.current) return;
       refreshing = true;
-      void readAccountStudySettings(language, userId).then((cloud) => {
+      void readAccountStudySettings(language, userId, scope).then((cloud) => {
         if (generationRef.current !== generation || cloud === null) return;
         if (canonicalSettingsJson(localRef.current) !== lastSavedRef.current) return;
         const next = canonicalSettingsJson(cloud);
@@ -176,7 +177,7 @@ export function useSyncedStudySettings<T extends object>(
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", visible);
     return () => { window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", visible); };
-  }, [language, userId, ready, error]);
+  }, [language, userId, scope, ready, error]);
 
   return { ready, error };
 }
