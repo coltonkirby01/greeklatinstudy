@@ -492,7 +492,7 @@ function GreekSourceFooter({card}: {card:StudyCard}) {
   const ref = grotonSourceReference(raw, Number(card.metadata?.lesson ?? 0));
   if (!raw) return (card.deckId === "greek-i" || card.deckId.startsWith("alpha-omega-")) ? <span className="answer-notes groton-source-footer">Groton section missing — verification needed</span> : null;
   return <span className="answer-notes groton-source-footer" style={{display:"block",textAlign:"center",fontSize:".78rem",marginTop:".4rem"}} title={raw}>
-    {ref?.label ?? raw}{ref?.qualifier && <span style={{display:"block",fontSize:".72rem"}}>{ref.qualifier}</span>}
+    {ref?.label ?? raw}{ref?.qualifier && ref.qualifier !== "Section confirmed; Greek transcription not fully checked against print" && <span style={{display:"block",fontSize:".72rem"}}>{ref.qualifier}</span>}
   </span>;
 }
 
@@ -942,6 +942,7 @@ export function GreekPage() {
       savedCardRefs={savedCards.refs}
       onToggleSavedCard={savedCards.toggleSaved}
       onDeselectCard={excludedCards.exclude}
+      onRestoreCard={excludedCards.restore}
       renderFront={(card, copy, source) => {
         if (card.metadata?.textRule && /[A-Za-z]/.test(copy.prompt)) return <span className="study-prompt reverse-text-prompt">{copy.prompt}</span>;
         if (source.direction === "forward" && chartRows(card).length) return <span className="study-prompt reverse-text-prompt">{card.front}</span>;
