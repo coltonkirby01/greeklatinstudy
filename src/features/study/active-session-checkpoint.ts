@@ -14,8 +14,8 @@ export type Checkpoint = {
 type Cloud = { revision: string; checkpoint: Checkpoint };
 type Local = Cloud & { baseRevision: string | null; dirty: boolean };
 type Status = "loading" | "local" | "saving" | "synced" | "offline" | "conflict";
-const keyFor = (language: Language, user: string | null) => "greeklatinstudy:active-session:v1:" + (user ?? "guest") + ":" + language;
-const deckKey = (language: Language) => "account-active-session:" + language;
+const keyFor = (language: Language, user: string | null, scope?: string) => "greeklatinstudy:active-session:v1:" + (user ?? "guest") + ":" + language + (scope ? ":" + scope : "");
+const deckKey = (language: Language, scope?: string) => "account-active-session:" + language + (scope ? ":" + scope : "");
 const obj = (v: unknown): v is Record<string, unknown> => Boolean(v && typeof v === "object" && !Array.isArray(v));
 const strs = (v: unknown): v is string[] => Array.isArray(v) && v.every(x => typeof x === "string");
 const meta = (v: unknown): v is Meta => obj(v) && typeof v.id === "string" && typeof v.startedAt === "number" && Number.isFinite(v.startedAt) && v.startedAt > 0 && (v.name === undefined || typeof v.name === "string");
@@ -52,33 +52,33 @@ export function checkpointDecision(local: Local | null, cloud: Cloud | null) {
   if (cloud?.revision === local.revision) return "cloud";
   return (cloud?.revision ?? null) === local.baseRevision ? "local" : "conflict";
 }
-async function readCloud(language: Language, userId: string) {
+async function readCloud(language: Language, userId: string, scope?: string) {
   const { supabase } = await import("../../lib/supabase");
   if (!supabase) throw Error("Cloud unavailable");
-  const { data, error } = await supabase.from("user_deck_states").select("state").eq("user_id", userId).eq("deck_id", deckKey(language)).maybeSingle();
+  const { data, error } = await supabase.from("user_deck_states").select("state").eq("user_id", userId).eq("deck_id", deckKey(language, scope)).maybeSingle();
   if (error) throw error;
   const cloud = parseCloud(data?.state);
   if (data && !cloud) throw Error("Unrecognized checkpoint");
   return cloud;
 }
-async function compareAndSave(language: Language, userId: string, value: Cloud, base: string | null) {
+async function compareAndSave(language: Language, userId: string, value: Cloud, base: string | null, scope?: string) {
   const { supabase } = await import("../../lib/supabase");
   if (!supabase) throw Error("Cloud unavailable");
   const state = value as unknown as Json, updated_at = new Date().toISOString();
   if (base === null) {
-    const { error } = await supabase.from("user_deck_states").insert({ user_id: userId, deck_id: deckKey(language), state, updated_at });
+    const { error } = await supabase.from("user_deck_states").insert({ user_id: userId, deck_id: deckKey(language, scope), state, updated_at });
     if (error?.code === "23505") return false;
     if (error) throw error;
     return true;
   }
-  const { data, error } = await supabase.from("user_deck_states").update({ state, updated_at }).eq("user_id", userId).eq("deck_id", deckKey(language)).eq("state->>revision", base).select("deck_id").maybeSingle();
+  const { data, error } = await supabase.from("user_deck_states").update({ state, updated_at }).eq("user_id", userId).eq("deck_id", deckKey(language, scope)).eq("state->>revision", base).select("deck_id").maybeSingle();
   if (error) throw error;
   return Boolean(data);
 }
 // The existing authenticated RLS table is reused, but checkpoints have their own keys,
 // independent of historical reviews and account selection settings.
-export function useActiveStudyCheckpoint(language: Language, userId: string | null, beforeUpload: () => Promise<void>) {
-  const key = keyFor(language, userId);
+export function useActiveStudyCheckpoint(language: Language, userId: string | null, beforeUpload: () => Promise<void>, scope?: string) {
+  const key = keyFor(language, userId, scope);
   const [loaded, setLoaded] = useState<{ key: string; checkpoint: Checkpoint | null } | null>(null);
   const [status, setStatus] = useState<Status>("loading");
   const entry = useRef<Local | null>(null), blocked = useRef(false), writing = useRef(false), generation = useRef(0);
@@ -91,13 +91,13 @@ export function useActiveStudyCheckpoint(language: Language, userId: string | nu
     try {
       while (run === generation.current && !blocked.current && entry.current?.dirty) {
         const pending: Local = entry.current;
-        const remote = await readCloud(language, userId);
+        const remote = await readCloud(language, userId, scope);
         if (run !== generation.current) return;
         if (remote?.revision !== pending.revision) {
           if ((remote?.revision ?? null) !== pending.baseRevision) { blocked.current = true; setStatus("conflict"); return; }
           await before.current();
           if (run !== generation.current) return;
-          if (!await compareAndSave(language, userId, { revision: pending.revision, checkpoint: pending.checkpoint }, pending.baseRevision)) { if (run === generation.current) { blocked.current = true; setStatus("conflict"); } return; }
+          if (!await compareAndSave(language, userId, { revision: pending.revision, checkpoint: pending.checkpoint }, pending.baseRevision, scope)) { if (run === generation.current) { blocked.current = true; setStatus("conflict"); } return; }
         }
         if (run !== generation.current) return;
         const latest: Local = entry.current ?? pending;
@@ -107,14 +107,14 @@ export function useActiveStudyCheckpoint(language: Language, userId: string | nu
       if (run === generation.current) setStatus("synced");
     } catch { if (run === generation.current) setStatus("offline"); }
     finally { if (run === generation.current) writing.current = false; }
-  }, [key, language, userId]);
+  }, [key, language, userId, scope]);
   useEffect(() => {
     const run = ++generation.current;
     const local = loadLocal(key);
     entry.current = local; blocked.current = false; writing.current = false;
     setLoaded(null); setStatus("loading");
     if (!userId) { setLoaded({key, checkpoint: local?.checkpoint ?? null}); setStatus("local"); return; }
-    void readCloud(language, userId).then(cloud => {
+    void readCloud(language, userId, scope).then(cloud => {
       if (run !== generation.current) return;
       const decision = checkpointDecision(local, cloud);
       if (decision === "conflict" && local) {
@@ -129,7 +129,7 @@ export function useActiveStudyCheckpoint(language: Language, userId: string | nu
       if (decision === "conflict") blocked.current = true;
     }).catch(() => { if (run === generation.current) { setLoaded({key, checkpoint:local?.checkpoint ?? null}); setStatus("offline"); } });
     return () => { generation.current += 1; };
-  }, [key, language, userId]);
+  }, [key, language, userId, scope]);
   const save = useCallback((checkpoint: Checkpoint) => {
     if (loaded?.key !== key || blocked.current) return;
     if (canonicalSettingsJson(entry.current?.checkpoint) !== canonicalSettingsJson(checkpoint)) {
@@ -144,7 +144,7 @@ export function useActiveStudyCheckpoint(language: Language, userId: string | nu
       if (blocked.current || writing.current) return;
       if (entry.current?.dirty) { void flush(); return; }
       const run = generation.current;
-      void readCloud(language, userId).then(cloud => {
+      void readCloud(language, userId, scope).then(cloud => {
         if (run !== generation.current || writing.current || entry.current?.dirty) return;
         if ((cloud?.revision ?? null) !== (entry.current?.baseRevision ?? null)) { blocked.current = true; setStatus("conflict"); }
         else setStatus("synced");
@@ -153,6 +153,6 @@ export function useActiveStudyCheckpoint(language: Language, userId: string | nu
     const visible = () => { if (document.visibilityState === "visible") refresh(); };
     window.addEventListener("online", refresh); window.addEventListener("focus", refresh); document.addEventListener("visibilitychange", visible);
     return () => { window.removeEventListener("online", refresh); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", visible); };
-  }, [flush, key, language, loaded, userId]);
+  }, [flush, key, language, loaded, userId, scope]);
   return { ready: loaded?.key === key, initial: loaded?.key === key ? loaded.checkpoint : null, save, status, blocked };
 }
