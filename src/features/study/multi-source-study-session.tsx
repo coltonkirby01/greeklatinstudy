@@ -36,6 +36,7 @@ type WarmupMeta = SessionMeta & { remaining: number; total: number };
 type MarkedFlashRun = { cards: Candidate[]; allCards: Candidate[]; cycle: MarkedFlashCycle; label: "Ever wrong" | "Marked hard" };
 const WARMUP_CARDS = 5;
 
+let sharedStudyWrites: Promise<void> = Promise.resolve();
 const makeCustomSession = (): SessionMeta => ({ id: crypto.randomUUID(), startedAt: Date.now() });
 const makeBuiltinSession = (language: "Greek" | "Latin", kind: BuiltinSessionKind): SessionMeta => ({ id: builtinSessionId(language, kind), startedAt: Date.now(), name: kind === "learner" ? "Learner" : "Reviewer" });
 
@@ -68,8 +69,8 @@ function markedFlashCardLabel(candidate: Candidate) {
   const answer = compactText(candidate.card.back.split("\n").find((line) => line.trim()) ?? candidate.card.back);
   return `${prompt} — ${answer}`;
 }
-function reviewedDuringVisit(state: StudyModeState, cardId: string, visitStartedAt: number) {
-  return getCardProgress(state, cardId).history.some((review) => review.reviewedAt >= visitStartedAt && (review.activityKind ?? "study") === "study" && !review.statsExcluded);
+function reviewedDuringVisit(state: StudyModeState, cardId: string, visitStartedAt: number, sessionId?: string) {
+  return getCardProgress(state, cardId).history.some((review) => review.reviewedAt >= visitStartedAt && (!sessionId || review.sessionId === sessionId) && (review.activityKind ?? "study") === "study" && !review.statsExcluded);
 }
 
 export function sourceIdsNeedingCoverage(activeSourceIds: readonly string[], recentSourceIds: readonly string[]) {
@@ -230,7 +231,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
     envelopesRef.current = nextEnvelopes;
     setEnvelopes(nextEnvelopes);
     setSyncStatus(user ? "syncing" : "local");
-    persistQueue.current = persistQueue.current.catch(() => undefined).then(async () => {
+    persistQueue.current = sharedStudyWrites.catch(() => undefined).then(async () => {
       if (checkpoint.blocked.current) return;
       await saveProgressEnvelope(nextEnvelope, user);
       if (options?.deleteReviewId) await deleteReviewEvent(user, options.deleteReviewId);
@@ -241,13 +242,14 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
       failedDecksRef.current.delete(source.deck.id);
       setSyncStatus(user ? "cloud" : "local");
     }).catch(() => { failedDecksRef.current.add(source.deck.id); setSyncStatus("error"); });
+    sharedStudyWrites = persistQueue.current;
   }, [user, checkpoint.blocked]);
 
   useEffect(() => {
     let active = true;
     const deckIds = [...new Set([...sessionDeckIds, ...sources.map((source) => source.deck.id)])];
     setReady(false); setCurrent(null); setStartGateOpen(true); setSyncStatus("loading");
-    void Promise.all(deckIds.map(async (deckId) => ({ deckId, loaded: await loadProgressEnvelope(deckId, user) }))).then((loadedDecks) => {
+    void sharedStudyWrites.catch(() => undefined).then(() => Promise.all(deckIds.map(async (deckId) => ({ deckId, loaded: await loadProgressEnvelope(deckId, user) })))).then((loadedDecks) => {
       if (!active) return;
       const next: Record<string, DeckProgressEnvelope> = {};
       let syncError = false;
@@ -509,19 +511,19 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
   [confusableIndex, visibleCandidates]);
   const sessionProgress = useMemo(() => {
     const items = visibleCandidates.map(({ source, card }) => ({ progress: getCardProgress(states.get(source.id) ?? modeFor(source), card.id) }));
-    return selectedPoolVisitProgress(items, visitStartedAtRef.current, selectedCardCount);
-  }, [modeFor, selectedCardCount, states, visibleCandidates, visitStartedAt]);
+    return selectedPoolVisitProgress(items, visitStartedAtRef.current, selectedCardCount, workspace?.id);
+  }, [modeFor, selectedCardCount, states, visibleCandidates, visitStartedAt, workspace?.id]);
   const stats = sessionProgress.stats;
   const priority = useMemo(() => visibleCandidates.map(({ source, card }) => ({ card, progress: getCardProgress(states.get(source.id) ?? modeFor(source), card.id), score: priorityScore(card, states.get(source.id) ?? modeFor(source), { ignoreRecency: true }) })).sort((a, b) => b.score - a.score).slice(0, 10), [modeFor, states, visibleCandidates]);
   const sourceByCard = useMemo(() => new Map(sources.flatMap((source) => source.cards.map((card) => [`${card.deckId}:${card.id}`, source] as const))), [sources]);
   const coverageRemaining = useMemo<SidebarStudyItem[]>(() => visibleCandidates
     .filter((candidate) => candidateKey(candidate) !== (current ? candidateKey(current) : ""))
-    .filter(({ source, card }) => !reviewedDuringVisit(states.get(source.id) ?? modeFor(source), card.id, visitStartedAtRef.current))
-    .map((candidate) => ({ key: candidateKey(candidate), label: compactText(candidate.card.front) })), [current, modeFor, states, visibleCandidates, visitStartedAt]);
+    .filter(({ source, card }) => !reviewedDuringVisit(states.get(source.id) ?? modeFor(source), card.id, visitStartedAtRef.current, workspace?.id))
+    .map((candidate) => ({ key: candidateKey(candidate), label: compactText(candidate.card.front) })), [current, modeFor, states, visibleCandidates, visitStartedAt, workspace?.id]);
   const everWrongCandidates = useMemo(() => visibleCandidates.filter(({ source, card }) =>
-    wasMarkedDuringVisit(getCardProgress(states.get(source.id) ?? modeFor(source), card.id), visitStartedAtRef.current, "wrong")), [visibleCandidates, states, modeFor, visitStartedAt]);
+    wasMarkedDuringVisit(getCardProgress(states.get(source.id) ?? modeFor(source), card.id), visitStartedAtRef.current, "wrong", workspace?.id)), [visibleCandidates, states, modeFor, visitStartedAt, workspace?.id]);
   const markedHardCandidates = useMemo(() => visibleCandidates.filter(({ source, card }) =>
-    wasMarkedDuringVisit(getCardProgress(states.get(source.id) ?? modeFor(source), card.id), visitStartedAtRef.current, "hard")), [visibleCandidates, states, modeFor, visitStartedAt]);
+    wasMarkedDuringVisit(getCardProgress(states.get(source.id) ?? modeFor(source), card.id), visitStartedAtRef.current, "hard", workspace?.id)), [visibleCandidates, states, modeFor, visitStartedAt, workspace?.id]);
   const everWrongCards = useMemo<SidebarStudyItem[]>(() => everWrongCandidates.map((candidate) =>
     ({ key: candidateKey(candidate), label: markedFlashCardLabel(candidate) })), [everWrongCandidates]);
   const markedHardCards = useMemo<SidebarStudyItem[]>(() => markedHardCandidates.map((candidate) =>
