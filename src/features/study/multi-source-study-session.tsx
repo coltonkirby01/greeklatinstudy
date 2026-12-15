@@ -29,7 +29,7 @@ export type StudySourceDefinition = {
 };
 
 type Candidate = { source: StudySourceDefinition; card: StudyCard };
-type MixedReviewTransaction = ReviewTransaction & { sourceId: string; deckId: string; studyKey: string };
+type MixedReviewTransaction = ReviewTransaction & { sourceId: string; deckId: string; studyKey: string; sourceSnapshot: StudySourceDefinition; deselected: boolean };
 type SyncStatus = "loading" | "local" | "syncing" | "cloud" | "error";
 type SessionMeta = { id: string; startedAt: number; name?: string };
 type WarmupMeta = SessionMeta & { remaining: number; total: number };
@@ -52,6 +52,7 @@ type Props = {
   savedCardRefs?: ReadonlySet<string>;
   onToggleSavedCard?: (deckId: string, cardId: string) => void;
   onDeselectCard?: (deckId: string, cardId: string) => void;
+  onRestoreCard?: (deckId: string, cardId: string) => void;
   reviewMode?: SelectionMode;
   onReviewModeChange?: (mode: SelectionMode) => void;
   reviewAdaptiveStrength?: AdaptiveStrength;
@@ -132,7 +133,7 @@ function avoidRecentlyPresentedCandidates(candidates: Candidate[], modeFor: (sou
   return filtered.length >= minimumPool ? filtered : candidates;
 }
 
-export function MultiSourceStudySession({ deck, sources, direction, resetKey, resumeSession, renderFront, renderBack, priorityPrompt, savedCardRefs, onToggleSavedCard, onDeselectCard, reviewMode, onReviewModeChange, reviewAdaptiveStrength, onReviewAdaptiveStrengthChange }: Props) {
+export function MultiSourceStudySession({ deck, sources, direction, resetKey, resumeSession, renderFront, renderBack, priorityPrompt, savedCardRefs, onToggleSavedCard, onDeselectCard, onRestoreCard, reviewMode, onReviewModeChange, reviewAdaptiveStrength, onReviewAdaptiveStrengthChange }: Props) {
   const { user } = useAuth();
   const sessionLanguage: "Greek" | "Latin" = deck.language === "greek" ? "Greek" : "Latin";
   const [envelopes, setEnvelopes] = useState<Record<string, DeckProgressEnvelope>>({});
@@ -449,7 +450,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
       return;
     }
     if (markedFlashRun) return;
-    resetUi(); setLastTransaction(null); setWarmup(null);
+    resetUi(); if (!internalSelectionChange) setLastTransaction(null); setWarmup(null);
     if (!internalSelectionChange) setStartGateOpen(!visitStartedRef.current || selectionMode !== "shuffle");
     if (retained) {
       if (selectionMode === "shuffle") shuffleCycleRef.current = reconcileShuffleCycle(
@@ -644,7 +645,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
   }
   function back() {
     if (!lastTransaction || markedFlashComplete) return;
-    const source = sources.find((item) => item.id === lastTransaction.sourceId) ?? markedFlashRun?.cards.find((candidate) => candidate.source.id === lastTransaction.sourceId)?.source;
+    const source = sources.find((item) => item.id === lastTransaction.sourceId) ?? markedFlashRun?.cards.find((candidate) => candidate.source.id === lastTransaction.sourceId)?.source ?? lastTransaction.sourceSnapshot;
     if (!source) return;
     const card = source.deck.cards.find((item) => item.id === lastTransaction.cardId);
     if (!card) return;
@@ -655,7 +656,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
         ? { ...run, cycle: recordMarkedFlashGrade(run.cycle, candidateKey({ source, card }), null) }
         : null);
     }
-    setLastTransaction(null); setEditingTransaction(transaction); setResult(transaction.result); setDifficulty(transaction.difficulty); setCapturedTimeMs(transaction.responseTimeMs); setBacktracking(true); setRevealed(false); setReviewFront(false); setPendingDeselectKey(null); setCurrent({ source, card });
+    setLastTransaction(null); setEditingTransaction(transaction); setResult(transaction.result); setDifficulty(transaction.difficulty); setCapturedTimeMs(transaction.responseTimeMs); setBacktracking(true); setRevealed(false); setReviewFront(false); setPendingDeselectKey(transaction.deselected ? candidateKey({ source, card }) : null); setCurrent({ source, card });
     saveMode(source, transaction.beforeState, { deleteReviewId: transaction.reviewId });
     requestAnimationFrame(() => requestAnimationFrame(() => setRevealed(true)));
     setNotice("Previous grade undone. Choose the corrected result and save it.");
@@ -669,13 +670,16 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
     const sessionId = editingTransaction?.sessionId ?? activeMeta.id, sessionStartedAt = editingTransaction?.sessionStartedAt ?? activeMeta.startedAt, sessionName = editingTransaction?.sessionName ?? activeMeta.name;
     let next = recordReview(state, current.card, { id: reviewId, result, difficulty, responseTimeMs, reviewedAt, sessionId, sessionStartedAt, sessionName, activityKind });
     next = maybeUnlockNextBatch(next, source.deck.cards, source.deck.staged, reviewedAt);
-    const transaction: MixedReviewTransaction = { reviewId, cardId: current.card.id, result, difficulty, responseTimeMs, beforeState, sourceId: source.id, deckId: source.deck.id, studyKey: source.studyKey, sessionId, sessionStartedAt, sessionName, activityKind };
-    const corrected = Boolean(editingTransaction), unlocked = next.lastUnlock?.at === reviewedAt ? next.lastUnlock : null;
     const shouldDeselect = Boolean(onDeselectCard && pendingDeselectKey === candidateKey(current));
+    const transaction: MixedReviewTransaction = { sourceSnapshot: source, deselected: shouldDeselect, reviewId, cardId: current.card.id, result, difficulty, responseTimeMs, beforeState, sourceId: source.id, deckId: source.deck.id, studyKey: source.studyKey, sessionId, sessionStartedAt, sessionName, activityKind };
+    const corrected = Boolean(editingTransaction), unlocked = next.lastUnlock?.at === reviewedAt ? next.lastUnlock : null;
     saveMode(source, next, { review: transaction }); setLastTransaction(transaction);
-    if (shouldDeselect && onDeselectCard) {
+    if (shouldDeselect && onDeselectCard && !editingTransaction?.deselected) {
       deselectSelectionPendingRef.current = true;
       onDeselectCard(source.deck.id, current.card.id);
+    } else if (!shouldDeselect && editingTransaction?.deselected && onRestoreCard) {
+      deselectSelectionPendingRef.current = true;
+      onRestoreCard(source.deck.id, current.card.id);
     }
     const reviewedCandidate = current;
     resetUi();
@@ -705,7 +709,8 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
 
     // Sequential wraps to its first selected card automatically after the last.
     // Neither Sequential nor Shuffle has a round-completion gate.
-    const selected = chooseNext(current); if (selected) present(selected);
+    const selected = chooseNext(current); if (selected && (!shouldDeselect || candidateKey(selected) !== candidateKey(current))) present(selected);
+    else if (shouldDeselect) setCurrent(null);
     if (unlocked) setNotice(`New vocabulary cards unlocked: ${unlocked.start}–${unlocked.end}.`);
     else if (corrected) setNotice("Previous grade corrected.");
     else setNotice(null);
@@ -793,15 +798,16 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
 
   useEffect(() => {
     function keydown(event: KeyboardEvent) {
-      if (!ready || !current || markedFlashComplete) return;
+      if (!ready || markedFlashComplete) return;
       const target = event.target as HTMLElement | null;
       const typingTarget = Boolean(target?.closest("input, textarea, select, [contenteditable='true'], [role='textbox'], [role='listbox']"));
       const controlsTarget = Boolean(target?.closest(".session-toolbar, .study-start-card"));
-      if (event.key === "Enter" && !event.shiftKey && !typingTarget && !controlsTarget && !revealed && !editingTransaction && !startGateOpen && lastTransaction) {
+      if (event.key === "Enter" && !event.shiftKey && !typingTarget && !controlsTarget && !revealed && !editingTransaction && (!startGateOpen || !current) && lastTransaction) {
         event.preventDefault();
         back();
         return;
       }
+      if (!current) return;
       if (onDeselectCard && current && studyDeselectShortcut({ key: event.key, showingAnswer: revealed && !reviewFront, typingTarget, controlsTarget, editing: Boolean(markedFlashRun) })) {
         event.preventDefault();
         deselectCurrentCard();
@@ -826,7 +832,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
   });
 
   if (!ready || !checkpoint.ready) return <div className="study-loading panel-surface" role="status"><span className="loading-mark">A</span><p>Preparing study…</p></div>;
-  if (!current || !copy) return <div className="study-loading panel-surface" role="status"><span className="loading-mark">A</span><p>No cards match these selections. Open Choose cards and widen the study set.</p></div>;
+  if (!current || !copy) return <div className="study-loading panel-surface" role="status"><span className="loading-mark">A</span><p>No cards match these selections. Open Choose cards and widen the study set.</p>{lastTransaction && <button type="button" className="small-outline-button" onClick={back}>Back <kbd>Enter</kbd></button>}</div>;
   const showingAnswer = revealed && !reviewFront;
   const gated = startGateOpen && !revealed && !editingTransaction && !markedFlashComplete;
   const sessionControlValue = "__current__";
