@@ -48,12 +48,7 @@ export function SavedCardsFilter({ items, ready, onAllChange, onItemChange, onIt
   onItemsChange: (keys: readonly string[], checked: boolean) => void;
 }) {
   const [pendingRemovals, setPendingRemovals] = useState<Set<string>>(() => new Set());
-  const [query, setQuery] = useState("");
-  const [source, setSource] = useState("");
-  const sourceOptions = [...new Set(items.flatMap(item => item.source ? [item.source] : []))].sort();
-  const visible = items.filter(item => (!source || !sourceOptions.includes(source) || item.source === source)
-    && (!query.trim() || (item.label + " " + (item.category ?? "") + " " + (item.source ?? "")).normalize("NFC").toLowerCase().includes(query.trim().normalize("NFC").toLowerCase())));
-  const groups = groupSavedCards(visible);
+  const groups = groupSavedCards(items);
   const selectedCount = items.filter((item) => item.checked).length;
   const checked = items.length > 0 && selectedCount === items.length;
   const mixed = selectedCount > 0 && selectedCount < items.length;
@@ -76,11 +71,6 @@ export function SavedCardsFilter({ items, ready, onAllChange, onItemChange, onIt
       setPendingRemovals(new Set());
     }}
   >
-    <FilterSection title="Filter saved cards">
-      <label>Search <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Find a saved card" /></label>
-      <label>Source <select value={sourceOptions.includes(source) ? source : ""} onChange={event => setSource(event.target.value)}><option value="">All sources</option>{sourceOptions.map(option => <option key={option}>{option}</option>)}</select></label>
-      {visible.length !== items.length && <small>{visible.length} matching cards</small>}
-    </FilterSection>
     {groups.map(group => <FilterDisclosure key={group.category} title={group.category} nested count={group.cards.length}
       summary={`${group.selected} of ${group.cards.length} selected`}
       checked={group.selected === group.cards.length} mixed={group.selected > 0 && group.selected < group.cards.length}
@@ -103,6 +93,5 @@ export function SavedCardsFilter({ items, ready, onAllChange, onItemChange, onIt
       })}
       </FilterSection>
     </FilterDisclosure>)}
-    {groups.length === 0 && <p>No saved cards match these filters.</p>}
   </FilterDisclosure>;
 }
