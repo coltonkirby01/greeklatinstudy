@@ -25,14 +25,14 @@ export function requestSavedCardRemoval(ref: string) {
   window.dispatchEvent(new CustomEvent(savedCardRemovalRequestEvent, { detail: { ref } }));
 }
 
-export function loadIncludeSavedCards(language: SavedCardLanguage) {
+export function loadIncludeSavedCards(language: SavedCardLanguage, storage?: Pick<Storage, "getItem">) {
   if (typeof window === "undefined") return false;
-  try { return window.localStorage.getItem(savedFilterKey(language)) === "true"; } catch { return false; }
+  try { return (storage ?? window.localStorage).getItem(savedFilterKey(language)) === "true"; } catch { return false; }
 }
 
-export function saveIncludeSavedCards(language: SavedCardLanguage, selected: boolean) {
+export function saveIncludeSavedCards(language: SavedCardLanguage, selected: boolean, storage?: Pick<Storage, "setItem">) {
   if (typeof window === "undefined") return;
-  try { window.localStorage.setItem(savedFilterKey(language), String(selected)); } catch { /* Ignore unavailable browser storage. */ }
+  try { (storage ?? window.localStorage).setItem(savedFilterKey(language), String(selected)); } catch { /* Ignore unavailable browser storage. */ }
 }
 
 async function loadSavedCardRefs(language: SavedCardLanguage, user: User | null) {
