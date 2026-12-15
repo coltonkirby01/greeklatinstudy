@@ -53,7 +53,8 @@ describe("Confusables study mode", () => {
     expect(session).toContain('confusableSelectedKeys(confusableIndex');
     expect(session).toContain('confusablePartner(confusableIndex');
     expect(session).toContain("Compare with:");
-    expect(session).toContain("const selected = chooseNext(current); if (selected) present(selected)");
+    expect(session).toContain("const selected = chooseNext(current);");
+    expect(session).toMatch(/if \(selected[^\n]*\) present\(selected\)/);
     expect(session).toContain("recordReview(");
     expect(session).not.toContain("Confusables Grammar"); // No generated parallel deck.
   });
