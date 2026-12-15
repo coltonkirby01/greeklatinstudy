@@ -1055,6 +1055,7 @@ export function LatinPage() {
           savedCardRefs={savedCards.refs}
           onToggleSavedCard={savedCards.toggleSaved}
           onDeselectCard={excludedCards.exclude}
+          onRestoreCard={excludedCards.restore}
           cardMeta={(card, source) => source.deck.id === vocabularyDeck.id
             ? `Entry ${Number(card.metadata?.deckPosition ?? 0)} of ${vocabularyDeck.cards.length} · Dickinson rank ${card.rank}`
             : source.deck.id === participlesDeck?.id ? "Participles · formation rule"
