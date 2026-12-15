@@ -145,6 +145,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
   const savedTogglePendingRef = useRef(false);
   const deselectSelectionPendingRef = useRef(false);
   const shuffleCycleRef = useRef(emptyShuffleCycle());
+  const interruptedShuffleCandidateRef = useRef<Candidate | null>(null);
   const recentCandidateKeysRef = useRef<string[]>([]);
   const clickPausedTimerRef = useRef(false);
   // Explicit consent to start is local to this mounted study page, not a saved preference.
@@ -342,6 +343,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
       const forced = candidates.find((candidate) => candidateKey(candidate) === forcedNextRef.current);
       if (forced && (!exclude || candidateKey(forced) !== candidateKey(exclude) || candidates.length === 1)) {
         clearForcedNext();
+        if (mode === "shuffle") shuffleCycleRef.current = reconcileShuffleCycle(candidates.map(candidateKey), shuffleCycleRef.current, candidateKey(forced));
         return forced;
       }
       if (!forced) clearForcedNext();
@@ -406,7 +408,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
     recentCandidateKeysRef.current = [...recentCandidateKeysRef.current, candidateKey(candidate)].slice(-50);
     setCurrent(candidate);
   }
-  function resetUi() { setRevealed(false); setReviewFront(false); setBacktracking(false); setResult(null); setDifficulty(null); setCapturedTimeMs(null); setEditingTransaction(null); setPendingDeselectKey(null); }
+  function resetUi() { interruptedShuffleCandidateRef.current = null; setRevealed(false); setReviewFront(false); setBacktracking(false); setResult(null); setDifficulty(null); setCapturedTimeMs(null); setEditingTransaction(null); setPendingDeselectKey(null); }
 
   useEffect(() => {
     if (!ready || !checkpoint.ready) return;
@@ -650,6 +652,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
     const card = source.deck.cards.find((item) => item.id === lastTransaction.cardId);
     if (!card) return;
     const transaction = lastTransaction;
+    interruptedShuffleCandidateRef.current = selectionMode === "shuffle" && !markedFlashRun ? current : null;
     if (markedFlashRun) {
       // A Back correction removes the superseded answer from the current flash pass.
       setMarkedFlashRun((run) => run
@@ -682,6 +685,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
       onRestoreCard(source.deck.id, current.card.id);
     }
     const reviewedCandidate = current;
+    const interruptedShuffleCandidate = retainSelectedCandidate(interruptedShuffleCandidateRef.current, sources);
     resetUi();
 
     if (markedFlashRun) {
@@ -709,8 +713,13 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
 
     // Sequential wraps to its first selected card automatically after the last.
     // Neither Sequential nor Shuffle has a round-completion gate.
-    const selected = chooseNext(current); if (selected && (!shouldDeselect || candidateKey(selected) !== candidateKey(current))) present(selected);
-    else if (shouldDeselect) setCurrent(null);
+    if (interruptedShuffleCandidate && candidateKey(interruptedShuffleCandidate) !== candidateKey(current)) {
+      // Back corrections resume the already-drawn card instead of consuming another shuffle slot.
+      present(interruptedShuffleCandidate);
+    } else {
+      const selected = chooseNext(current); if (selected && (!shouldDeselect || candidateKey(selected) !== candidateKey(current))) present(selected);
+      else if (shouldDeselect) setCurrent(null);
+    }
     if (unlocked) setNotice(`New vocabulary cards unlocked: ${unlocked.start}–${unlocked.end}.`);
     else if (corrected) setNotice("Previous grade corrected.");
     else setNotice(null);
