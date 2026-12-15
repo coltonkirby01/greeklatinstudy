@@ -582,7 +582,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
     onToggleSavedCard(current.source.deck.id, current.card.id);
   }
   function deselectCurrentCard() {
-    if (!current || !onDeselectCard || editingTransaction || !revealed || reviewFront || markedFlashRun) return;
+    if (!current || !onDeselectCard || !revealed || reviewFront || markedFlashRun) return;
     const key = candidateKey(current);
     setPendingDeselectKey((value) => value === key ? null : key);
   }
@@ -803,7 +803,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
         back();
         return;
       }
-      if (onDeselectCard && current && studyDeselectShortcut({ key: event.key, showingAnswer: revealed && !reviewFront, typingTarget, controlsTarget, editing: Boolean(editingTransaction) })) {
+      if (onDeselectCard && current && studyDeselectShortcut({ key: event.key, showingAnswer: revealed && !reviewFront, typingTarget, controlsTarget, editing: Boolean(markedFlashRun) })) {
         event.preventDefault();
         deselectCurrentCard();
         return;
@@ -845,7 +845,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
       <button type="button" className="small-outline-button card-overlay-button" data-study-control="skip" disabled={Boolean(editingTransaction) || markedFlashComplete} onClick={skip}>Skip <SkipForward /></button>
     </div>
     {onDeselectCard && <div className="card-overlay-actions">
-      <button type="button" className="small-outline-button card-overlay-button deselect-card-button" data-study-control="deselect-card" aria-pressed={currentPendingDeselected} disabled={Boolean(editingTransaction) || Boolean(markedFlashRun)} onClick={deselectCurrentCard} title="Mark this card to leave the current Choose cards pool when you advance (D)"><ListMinus aria-hidden="true" /> {currentPendingDeselected ? "Deselected" : "Deselect card"} <kbd>D</kbd></button>
+      <button type="button" className="small-outline-button card-overlay-button deselect-card-button" data-study-control="deselect-card" aria-pressed={currentPendingDeselected} disabled={Boolean(markedFlashRun)} onClick={deselectCurrentCard} title="Mark this card to leave the current Choose cards pool when you advance (D)"><ListMinus aria-hidden="true" /> {currentPendingDeselected ? "Deselected" : "Deselect card"} <kbd>D</kbd></button>
     </div>}
     {onToggleSavedCard && <div className="card-overlay-actions">
       <button type="button" className="small-outline-button card-overlay-button save-card-button" data-study-control="save-card" aria-pressed={currentSaved} onClick={toggleSavedCard} title="Save or unsave this card (S)"><Bookmark aria-hidden="true" /> {currentSaved ? "Saved" : "Save card"} <kbd>S</kbd></button>
