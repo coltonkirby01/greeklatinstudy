@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { directionalCopy, formatResponseTime, priorityReason } from "./engine";
@@ -112,7 +112,7 @@ function MarkedFlashTile({ title, count, cards, onFlash, active, unavailable }: 
   </details>;
 }
 
-export function StudySidebar({ copy, direction, stats, sessionId, initialProgress, progressScope = "session", lockedSelectedCount = 0, priority, priorityPrompt, cardCopy, coverageRemaining = [], queuedCoverageKey = null, onQueueCoverage, everWrongCards = [], markedHardCards = [], onFlashEverWrong, onFlashMarkedHard, activeFlash = null }: {
+export function StudySidebar({ copy, direction, stats, sessionId, initialProgress, progressScope = "session", lockedSelectedCount = 0, priority, priorityPrompt, cardCopy, coverageRemaining = [], queuedCoverageKey = null, onQueueCoverage, everWrongCards = [], markedHardCards = [], onFlashEverWrong, onFlashMarkedHard, activeFlash = null, onResetVisit, resetVisitDisabled = false, syncStatus }: {
   copy: DirectionalCardCopy;
   direction: StudyDirection;
   stats: StudyStats;
@@ -131,6 +131,9 @@ export function StudySidebar({ copy, direction, stats, sessionId, initialProgres
   onFlashEverWrong?: () => void;
   onFlashMarkedHard?: () => void;
   activeFlash?: "Ever wrong" | "Marked hard" | null;
+  onResetVisit?: () => void;
+  resetVisitDisabled?: boolean;
+  syncStatus?: ReactNode;
 }) {
   const { items: selectedCards, onChange: onSelectedCardChange } = useSelectedCardsPanel();
   const [selectedSnapshot, setSelectedSnapshot] = useState<typeof selectedCards>([]);
@@ -145,7 +148,7 @@ export function StudySidebar({ copy, direction, stats, sessionId, initialProgres
   return <aside className="study-sidebar">
     <style>{sharedStudyPolishCss}</style>
     <section className="panel-surface stats-panel">
-      <div className="sidebar-heading"><div><p className="eyebrow">{visit ? "Current page visit" : "Current session"}</p><details className="current-selected-details" aria-label={`Currently selected ${copy.sideLabel} cards`} onToggle={(event) => { if (event.currentTarget.open) setSelectedSnapshot([...selectedCards]); else setSelectedSnapshot([]); }}><summary><span>Currently Selected</span><strong>{selectedCards.length}</strong></summary><div className="current-selected-list">{selectedSnapshot.length ? selectedSnapshot.map((item) => { const checked = selectedKeys.has(item.key); return <label className={`current-selected-item ${checked ? "" : "is-deselected"}`} key={item.key}><input type="checkbox" checked={checked} onChange={(event) => onSelectedCardChange?.(item, event.target.checked)} /><span>{item.label}</span></label>; }) : <span className="wrong-bank-empty">No cards are currently selected.</span>}</div></details></div></div>
+      <div className="sidebar-heading" style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:".5rem"}}><div><p className="eyebrow">{visit ? "Current page visit" : "Current session"}</p><details className="current-selected-details" aria-label={`Currently selected ${copy.sideLabel} cards`} onToggle={(event) => { if (event.currentTarget.open) setSelectedSnapshot([...selectedCards]); else setSelectedSnapshot([]); }}><summary><span>Currently Selected</span><strong>{selectedCards.length}</strong></summary><div className="current-selected-list">{selectedSnapshot.length ? selectedSnapshot.map((item) => { const checked = selectedKeys.has(item.key); return <label className={`current-selected-item ${checked ? "" : "is-deselected"}`} key={item.key}><input type="checkbox" checked={checked} onChange={(event) => onSelectedCardChange?.(item, event.target.checked)} /><span>{item.label}</span></label>; }) : <span className="wrong-bank-empty">No cards are currently selected.</span>}</div></details></div>{visit && onResetVisit && <button type="button" className="small-outline-button" style={{flexShrink:0,padding:".35rem .5rem"}} title="Reset current page visit (keeps long-term review history)" aria-label="Reset current page visit" disabled={resetVisitDisabled} onClick={onResetVisit}><RotateCcw size={15} aria-hidden="true"/> Reset</button>}</div>
       {initialProgress && <div className="initial-completion">
         <div className="initial-completion-heading"><span>{progressLabel}</span><strong>{activeCount} / {initialProgress.total}</strong></div>
         <div className="initial-completion-track" role="progressbar" aria-label={progressAria} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(activePercent)}><span className="initial-completion-fill" style={{ width: `${activePercent}%` }} /></div>
@@ -164,6 +167,7 @@ export function StudySidebar({ copy, direction, stats, sessionId, initialProgres
         <summary><span>Highest-Priority Review</span><span className="priority-summary-tail"><strong>{priority.length}</strong></span></summary>
         <div className="priority-list">{priority.map(({ card, progress, score }) => { const itemCopy = cardCopy ? cardCopy(card, direction) : directionalCopy(card, direction); return <div className="priority-row" key={`${card.deckId}:${card.id}`}><span className="priority-meta">{card.rank ? `#${card.rank}` : card.category ?? "Card"}</span><span className="priority-prompt">{priorityPrompt ? priorityPrompt(card, itemCopy) : itemCopy.prompt}<small>{priorityReason(progress)}</small></span><span className="priority-score">{Math.max(0, Math.round(score))}</span></div>; })}</div>
       </details>
+      {syncStatus && <div style={{marginTop:".8rem",textAlign:"left"}}>{syncStatus}</div>}
     </section>
   </aside>;
 }

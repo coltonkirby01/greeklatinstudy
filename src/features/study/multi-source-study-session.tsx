@@ -476,7 +476,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
       currentKey:candidateKey(current), shuffle:shuffleCycleRef.current, recentSourceIds:recentSourceIdsRef.current,
       recentCandidateKeys:recentCandidateKeysRef.current, forcedNextKey:forcedNextRef.current, warmup,
       markedFlash:markedFlashRun ? {label:markedFlashRun.label, cycle:markedFlashRun.cycle, complete:markedFlashComplete} : null});
-  }, [ready, checkpoint.ready, checkpoint.save, current, editingTransaction, selectionSignature, session, sources, warmup, markedFlashRun, markedFlashComplete, forcedNextKey, envelopes]);
+  }, [ready, checkpoint.ready, checkpoint.save, current, editingTransaction, selectionSignature, session, sources, warmup, markedFlashRun, markedFlashComplete, forcedNextKey, envelopes, visitStartedAt]);
 
   useEffect(() => {
     if (!savedTogglePendingRef.current) return;
@@ -608,6 +608,26 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
     const selected = chooseNext(current, selectionMode, false, regularCandidates());
     if (selected) present(selected);
     setNotice("New session started. Card priorities still use your full long-term history.");
+  }
+  function resetCurrentVisit() {
+    if (!current || editingTransaction || checkpoint.blocked.current) return;
+    if (!window.confirm("Reset this page visit across your account? Current visit counters and retry lists will restart. Your saved cards and long-term review history will remain.")) return;
+    visitStartedAtRef.current = Math.max(Date.now(), visitStartedAtRef.current + 1);
+    setVisitStartedAt(visitStartedAtRef.current);
+    visitStartedRef.current = false;
+    shuffleCycleRef.current = emptyShuffleCycle();
+    recentSourceIdsRef.current = [];
+    recentCandidateKeysRef.current = [];
+    clearForcedNext();
+    setMarkedFlashRun(null);
+    setMarkedFlashComplete(false);
+    setWarmup(null);
+    setLastTransaction(null);
+    resetUi();
+    setStartGateOpen(true);
+    const selected = chooseNext(current, selectionMode, false, regularCandidates());
+    if (selected) present(selected);
+    setNotice("Page visit reset. Long-term review history is unchanged.");
   }
   function startTiming() {
     if (!ready || !current || markedFlashComplete) return;
@@ -762,7 +782,8 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
       // Skip and Back are explicit study-navigation controls: let their
       // handlers advance without leaving the NEXT card stuck at Start.
       const target = event.target instanceof Element ? event.target : null;
-      if (target?.closest('[data-study-control="skip"], [data-study-control="back"], [data-study-control="card-order"], [data-study-control="audio"]')) return;
+      if (target?.closest('[data-study-control="skip"], [data-study-control="back"], [data-study-control="card-order"]')) return;
+      if (target?.closest('[data-study-control="audio"]')) return;
       clickPausedTimerRef.current = true;
       setStartGateOpen(true);
       queueMicrotask(() => { clickPausedTimerRef.current = false; });
@@ -846,13 +867,12 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
             <label className="compact-select-label"><span className="sr-only">Study session</span><select value={sessionControlValue} disabled={Boolean(editingTransaction) || Boolean(markedFlashRun)} onChange={(event) => { const value = event.target.value; if (value === "__new__") startNewSession(); else if (value !== "__current__") continueSession(value); }}><option value="__current__">{markedFlashRun ? `${markedFlashRun.label} flash` : currentSessionName}</option><option value="__new__">Start new custom session</option>{selectableSessions.map((item) => <option key={item.id} value={item.id} disabled={item.inferred}>{sessionLabel(item)}</option>)}</select></label>
           </div>
         </div>
-        {user && <p className="initial-completion-note" role="status">Session: {checkpoint.status === "synced" ? "synced to account" : checkpoint.status === "saving" ? "saving…" : checkpoint.status === "conflict" ? "changed on another device — reload to resume" : "saved on this device; cloud retry when online"} {checkpoint.status === "conflict" && <button type="button" className="small-outline-button" onClick={() => window.location.reload()}>Resume account session</button>}</p>}
         {notice && <button className="inline-notice" type="button" onClick={() => setNotice(null)}>{notice}</button>}
         {selectionMode === "confusables" && confusableCardCount < 2 && !markedFlashRun && <p className="initial-completion-note" role="status">No matching vocabulary pairs remain in the selection. Broaden Choose cards or switch modes; regular Adaptive reviews continue in the meantime.</p>}
         <StudyCardFaces revealed={revealed} showingAnswer={showingAnswer} backtracking={backtracking} onReveal={reveal} onFlip={toggleReviewFace} front={front} back={backFace} frontControls={frontControls} />
         <StudyRatingControls revealed={revealed} result={result} difficulty={difficulty} editing={Boolean(editingTransaction)} onReveal={reveal} onResult={setResult} onDifficulty={setDifficulty} onSave={saveNext} />
       </section>
-      <StudySidebar copy={copy} direction={direction} stats={stats} sessionId={session.id} progressScope="visit" initialProgress={{ reviewed: sessionProgress.initialReviewed, total: sessionProgress.initialTotal, percent: sessionProgress.initialPercent, mastered: sessionProgress.initialMastered, masteryPercent: sessionProgress.initialMasteryPercent }} lockedSelectedCount={lockedSelectedCount} coverageRemaining={coverageRemaining} queuedCoverageKey={forcedNextKey} onQueueCoverage={queueCoverageCard} everWrongCards={everWrongCards} markedHardCards={markedHardCards} onFlashEverWrong={() => startMarkedFlash("Ever wrong")} onFlashMarkedHard={() => startMarkedFlash("Marked hard")} activeFlash={markedFlashRun?.label ?? null} priority={priority} priorityPrompt={priorityPrompt} cardCopy={(card) => { const source = sourceByCard.get(`${card.deckId}:${card.id}`); return directionalCopy(card, source?.direction ?? direction); }} />
+      <StudySidebar onResetVisit={resetCurrentVisit} resetVisitDisabled={Boolean(editingTransaction) || checkpoint.status === "conflict"} syncStatus={user ? <p className="initial-completion-note" role="status">Session: {checkpoint.status === "synced" ? "synced to account" : checkpoint.status === "saving" ? "saving…" : checkpoint.status === "conflict" ? "changed on another device — reload to resume" : "saved on this device; cloud retry when online"} {checkpoint.status === "conflict" && <button type="button" className="small-outline-button" onClick={() => window.location.reload()}>Resume account session</button>}</p> : null} copy={copy} direction={direction} stats={stats} sessionId={session.id} progressScope="visit" initialProgress={{ reviewed: sessionProgress.initialReviewed, total: sessionProgress.initialTotal, percent: sessionProgress.initialPercent, mastered: sessionProgress.initialMastered, masteryPercent: sessionProgress.initialMasteryPercent }} lockedSelectedCount={lockedSelectedCount} coverageRemaining={coverageRemaining} queuedCoverageKey={forcedNextKey} onQueueCoverage={queueCoverageCard} everWrongCards={everWrongCards} markedHardCards={markedHardCards} onFlashEverWrong={() => startMarkedFlash("Ever wrong")} onFlashMarkedHard={() => startMarkedFlash("Marked hard")} activeFlash={markedFlashRun?.label ?? null} priority={priority} priorityPrompt={priorityPrompt} cardCopy={(card) => { const source = sourceByCard.get(`${card.deckId}:${card.id}`); return directionalCopy(card, source?.direction ?? direction); }} />
     </div>
     {markedFlashComplete && markedFlashRun && <div className="wrong-bank-modal-backdrop" role="presentation">
       <section className="wrong-bank-modal" role="dialog" aria-modal="true" aria-labelledby="wrong-bank-complete-title">
