@@ -1673,6 +1673,10 @@ textarea { font: inherit; }
 .flashcard-face { position: absolute; inset: 0; width: 100%; min-height: 370px; padding: clamp(1.35rem, 4vw, 2.2rem); display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: auto; border: 1px solid var(--border); border-radius: 1rem; color: var(--foreground); background: linear-gradient(180deg, color-mix(in srgb, var(--panel) 89%, var(--burgundy) 11%), var(--panel)); backface-visibility: hidden; -webkit-backface-visibility: hidden; text-align: center; }
 button.flashcard-face { appearance: none; }
 .flashcard-front-face:hover { border-color: color-mix(in srgb, var(--burgundy) 42%, var(--border)); }
+/* Keep question audio below the prompt and clear of the lower-left flip control. */
+.flashcard-front-face:has(> [data-study-control="audio"]) { padding-block: max(3.75rem, clamp(1.35rem, 4vw, 2.2rem)); }
+.flashcard-front-face > [data-study-control="audio"] { position: absolute !important; bottom: .9rem; left: 0; margin-top: 0 !important; pointer-events: none; }
+.flashcard-front-face > [data-study-control="audio"] button { pointer-events: auto; }
 .flashcard-back-face { transform: rotateY(180deg); }
 .study-prompt, .study-answer { max-width: 760px; font-family: var(--font-serif); font-size: clamp(1.8rem, 4.7vw, 3.2rem); line-height: 1.2; white-space: pre-line; }
 .study-answer { display: block; font-weight: 650; }
