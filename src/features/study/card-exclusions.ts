@@ -36,10 +36,10 @@ export function saveCardExclusions(language: CardExclusionLanguage, refs: Readon
   try { target.setItem(exclusionKey(language), JSON.stringify([...refs].sort())); } catch { /* Ignore unavailable browser storage. */ }
 }
 
-export function useCardExclusions(language: CardExclusionLanguage) {
-  const [refs, setRefs] = useState<Set<string>>(() => loadCardExclusions(language));
+export function useCardExclusions(language: CardExclusionLanguage, storage?: StorageLike | null) {
+  const [refs, setRefs] = useState<Set<string>>(() => loadCardExclusions(language, storage));
 
-  useEffect(() => { saveCardExclusions(language, refs); }, [language, refs]);
+  useEffect(() => { saveCardExclusions(language, refs, storage); }, [language, refs, storage]);
 
   const exclude = useCallback((deckId: string, cardId: string) => {
     setRefs((current) => new Set(current).add(savedCardRef(deckId, cardId)));
