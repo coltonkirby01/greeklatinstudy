@@ -762,7 +762,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
       // Skip and Back are explicit study-navigation controls: let their
       // handlers advance without leaving the NEXT card stuck at Start.
       const target = event.target instanceof Element ? event.target : null;
-      if (target?.closest('[data-study-control="skip"], [data-study-control="back"], [data-study-control="card-order"]')) return;
+      if (target?.closest('[data-study-control="skip"], [data-study-control="back"], [data-study-control="card-order"], [data-study-control="audio"]')) return;
       clickPausedTimerRef.current = true;
       setStartGateOpen(true);
       queueMicrotask(() => { clickPausedTimerRef.current = false; });

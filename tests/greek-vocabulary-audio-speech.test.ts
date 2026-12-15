@@ -93,6 +93,24 @@ describe("Greek vocabulary audio pronunciation conventions",()=>{
     expect(edge).toContain("overrides.ttsIpa ??");
     expect(edge).toContain("spoken.parts.map(greekToElevenLabsIpa)");
     const player=fs.readFileSync("src/features/greek/classical-greek-audio.tsx","utf8");
-    expect(player).toContain('storageCacheVersion = "classical-greek-audio-v6"');
+    expect(player).toContain('storageCacheVersion = "classical-greek-audio-v7"');
+  });
+});
+
+describe("adjective and article regression cases", () => {
+  it("reads the complete possessive adjective instead of only the masculine form", () => {
+    const expected = ["σός", "σή", "σόν"];
+    const spoken = greekVocabularySpeech("σός, -ή, -όν", "σός");
+    expect(spoken.parts.map(x => x.normalize("NFC"))).toEqual(expected.map(x => x.normalize("NFC")));
+    expect(resolveBuiltinGreekAsset("lesson21-v10")?.ttsText).toBe(greekToElevenLabsIpa(expected.join(", ")));
+  });
+  it("does not mistake relative pronouns for articles", () => {
+    const relative = greekVocabularySpeech("ὅς, ἥ, ὅ", "ὅς, ἥ, ὅ");
+    expect(relative.kind).toBe("other");
+    expect(relative.text).toBe("ὅς, ἥ, ὅ");
+  });
+  it("reads late-lesson nouns article first", () => {
+    expect(resolveBuiltinGreekAsset("lesson24-v2")?.ttsText).toBe(greekToElevenLabsIpa("τό δεῖπνον"));
+    expect(resolveBuiltinGreekAsset("lesson21-v4")?.ttsText).toBe(greekToElevenLabsIpa("ὁ φόβος"));
   });
 });

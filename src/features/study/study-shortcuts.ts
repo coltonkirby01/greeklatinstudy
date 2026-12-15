@@ -49,9 +49,9 @@ export function studyEnterShortcut({ key, shiftKey, revealed, result, typingTarg
   return { type: "result", value: result === "wrong" ? "right" : "wrong" };
 }
 
-/** Audio stays hidden before the first reveal, but is replayable on either face afterward. */
-export function studyAudioShortcutAllowed({ faceHidden, revealed }: { faceHidden: boolean; revealed: boolean }) {
-  return !faceHidden || revealed;
+/** Audio only plays on the visible face. Question-side players are mounted only for safe prompts. */
+export function studyAudioShortcutAllowed({ faceHidden }: { faceHidden: boolean; revealed: boolean }) {
+  return !faceHidden;
 }
 
 /** D is reserved for the built-in Greek/Latin answer-side Deselect card action. */

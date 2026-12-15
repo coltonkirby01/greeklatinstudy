@@ -945,7 +945,7 @@ export function GreekPage() {
       renderFront={(card, copy, source) => {
         if (card.metadata?.textRule && /[A-Za-z]/.test(copy.prompt)) return <span className="study-prompt reverse-text-prompt">{copy.prompt}</span>;
         if (source.direction === "forward" && chartRows(card).length) return <span className="study-prompt reverse-text-prompt">{card.front}</span>;
-        return <span className={source.direction === "forward" ? "greek-front" : "study-prompt reverse-text-prompt"}>{copy.prompt}</span>;
+        return <><span className={source.direction === "forward" ? "greek-front" : "study-prompt reverse-text-prompt"}>{copy.prompt}</span>{source.direction === "forward" && /^lesson\d+-v\d+$/u.test(card.id) && /\p{Script=Greek}/u.test(copy.prompt) && <GreekCardAudio card={card} />}</>;
       }}
       renderBack={(card, copy, source) => {
         if (card.metadata?.studySource === "quiz-grammar-rule") return <div className="answer-block"><div className="study-answer" style={{whiteSpace:"pre-line",fontSize:"clamp(1rem, 2vw, 1.3rem)",lineHeight:1.65,textAlign:"left"}}>{copy.answer}</div><GreekSourceFooter card={card} /></div>;

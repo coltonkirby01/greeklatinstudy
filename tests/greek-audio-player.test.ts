@@ -32,11 +32,18 @@ describe("Greek study audio player", () => {
   });
 
   it("keeps repeat playback fast while periodically revalidating built-in and uploaded Greek audio", () => {
-    expect(source).toContain('storageCacheVersion = "classical-greek-audio-v6"');
+    expect(source).toContain('storageCacheVersion = "classical-greek-audio-v7"');
     expect(source).toContain("persistentPathMaxAgeMs = 5 * 60 * 1_000");
     expect(source).toContain("Date.now() - cached.checkedAt <= persistentPathMaxAgeMs");
     expect(source).toContain("Every Greek course recording, built-in or uploaded");
     expect(source).toContain("if (!await generateCourseAudio(request)) return fetchCourseAudioAsset(request.assetId, true);");
     expect(source).toContain("return fetchCourseAudioAsset(request.assetId, true);");
   });
+});
+
+it("only exposes question-side Greek vocabulary audio when the Greek prompt is already visible", () => {
+  const page = fs.readFileSync("src/pages/greek-page-v2.tsx", "utf8");
+  const front = page.slice(page.indexOf("renderFront={(card, copy, source)"), page.indexOf("renderBack={(card, copy, source)"));
+  expect(front).toContain('source.direction === "forward"');
+  expect(front).toContain("<GreekCardAudio card={card} />");
 });

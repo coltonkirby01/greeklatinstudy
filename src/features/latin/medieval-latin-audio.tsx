@@ -102,9 +102,22 @@ export function MedievalLatinAudio({ assetId, label }: { assetId: string; label:
     return () => { active = false; };
   }, [assetId]);
 
+  // Stop playback when a flip hides the originating face, or on card change.
+  useEffect(() => {
+    if (!asset) return;
+    const audio = audioRef.current;
+    const face = controlRef.current?.closest(".flashcard-face");
+    if (!audio || !face) return;
+    const observer = new MutationObserver(() => {
+      if (face.getAttribute("aria-hidden") === "true") audio.pause();
+    });
+    observer.observe(face, { attributes: true, attributeFilter: ["aria-hidden"] });
+    return () => { observer.disconnect(); audio.pause(); };
+  }, [asset]);
+
   function togglePlayback() {
     const audio = audioRef.current;
-    if (!audio) return;
+    if (!audio || controlRef.current?.closest(".flashcard-face")?.getAttribute("aria-hidden") === "true") return;
     if (!audio.paused) {
       audio.pause();
       return;

@@ -14,7 +14,7 @@ type RememberedPath = { path: string; checkedAt: number };
 type MemoryAsset = { promise: Promise<CourseAudioAsset | null>; checkedAt: number };
 const assetCache = new Map<string, MemoryAsset>();
 const generationRequests = new Map<string, Promise<boolean>>();
-const storageCacheVersion = "classical-greek-audio-v6";
+const storageCacheVersion = "classical-greek-audio-v7";
 const persistentPathMaxAgeMs = 5 * 60 * 1_000;
 
 function cacheKey(request: AudioRequest) {
@@ -128,9 +128,22 @@ export function ClassicalGreekAudio({ assetId, label, cloudCardId }: { assetId: 
     return () => { active = false; };
   }, [assetId, cloudCardId]);
 
+  // Stop playback when a flip hides the originating face, or on card change.
+  useEffect(() => {
+    if (!asset) return;
+    const audio = audioRef.current;
+    const face = controlRef.current?.closest(".flashcard-face");
+    if (!audio || !face) return;
+    const observer = new MutationObserver(() => {
+      if (face.getAttribute("aria-hidden") === "true") audio.pause();
+    });
+    observer.observe(face, { attributes: true, attributeFilter: ["aria-hidden"] });
+    return () => { observer.disconnect(); audio.pause(); };
+  }, [asset]);
+
   function togglePlayback() {
     const audio = audioRef.current;
-    if (!audio) return;
+    if (!audio || controlRef.current?.closest(".flashcard-face")?.getAttribute("aria-hidden") === "true") return;
     if (!audio.paused) { audio.pause(); return; }
     if (audio.ended) audio.currentTime = 0;
     void audio.play().catch(() => setPlaying(false));

@@ -46,8 +46,8 @@ export function StudyCardFaces({ revealed, showingAnswer, backtracking, onReveal
       <button type="button" className="small-outline-button card-overlay-button flip-card-button" data-study-control="flip-card" onClick={onFlip} aria-label={showingAnswer ? "Flip to question" : "Flip to answer"} title={showingAnswer ? "Flip to question (F)" : "Flip to answer (F)"}><RefreshCw aria-hidden="true" /> Flip card <kbd>F</kbd></button>
     </div>}
     <div className="flashcard-inner">
-      <button type="button" className="flashcard-face flashcard-front-face" onClick={() => revealed ? onFlip() : onReveal()} aria-label={revealed ? "Return to answer" : "Reveal answer"} aria-hidden={showingAnswer} tabIndex={showingAnswer ? -1 : 0}>{front}</button>
-      <button type="button" className="flashcard-face flashcard-back-face" onClick={onFlip} aria-label="Return to question" aria-hidden={!showingAnswer} tabIndex={showingAnswer ? 0 : -1}>{back}</button>
+      <div role="button" className="flashcard-face flashcard-front-face" onClick={() => revealed ? onFlip() : onReveal()} onKeyDown={event => { if (event.target === event.currentTarget && event.key === "Enter" && !revealed) { event.preventDefault(); onReveal(); } }} aria-label={revealed ? "Return to answer" : "Reveal answer"} aria-hidden={showingAnswer} tabIndex={showingAnswer ? -1 : 0} inert={showingAnswer}>{front}</div>
+      <div role="button" className="flashcard-face flashcard-back-face" onClick={onFlip} aria-label="Return to question" aria-hidden={!showingAnswer} tabIndex={showingAnswer ? 0 : -1} inert={!showingAnswer}>{back}</div>
     </div>
   </div>;
 }

@@ -63,7 +63,8 @@ describe("study keyboard shortcuts", () => {
   it("allows audio on either face after answer reveal, but not on the hidden answer before reveal", () => {
     expect(studyAudioShortcutAllowed({ faceHidden: true, revealed: false })).toBe(false);
     expect(studyAudioShortcutAllowed({ faceHidden: false, revealed: true })).toBe(true);
-    expect(studyAudioShortcutAllowed({ faceHidden: true, revealed: true })).toBe(true);
+    expect(studyAudioShortcutAllowed({ faceHidden: true, revealed: true })).toBe(false);
+    expect(studyAudioShortcutAllowed({ faceHidden: false, revealed: false })).toBe(true);
   });
 
   it("reserves D for answer-side card deselection without hijacking typing or correction", () => {
