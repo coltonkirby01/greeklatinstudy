@@ -1675,7 +1675,7 @@ button.flashcard-face { appearance: none; }
 .flashcard-front-face:hover { border-color: color-mix(in srgb, var(--burgundy) 42%, var(--border)); }
 /* Keep question audio below the prompt and clear of the lower-left flip control. */
 .flashcard-front-face:has(> [data-study-control="audio"]) { padding-block: max(3.75rem, clamp(1.35rem, 4vw, 2.2rem)); }
-.flashcard-front-face > [data-study-control="audio"] { position: absolute !important; bottom: .35rem; left: 0; margin-top: 0 !important; pointer-events: none; }
+.flashcard-front-face > [data-study-control="audio"] { position: absolute !important; bottom: .6rem; left: 0; margin-top: 0 !important; pointer-events: none; }
 .flashcard-front-face > [data-study-control="audio"] button { pointer-events: auto; }
 .flashcard-back-face { transform: rotateY(180deg); }
 .study-prompt, .study-answer { max-width: 760px; font-family: var(--font-serif); font-size: clamp(1.8rem, 4.7vw, 3.2rem); line-height: 1.2; white-space: pre-line; }
