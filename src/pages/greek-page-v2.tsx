@@ -1,3 +1,5 @@
+import { StudyWorkspaces, workspaceScope, type StudyWorkspace, type WorkspaceStorage } from "../features/study/study-workspaces";
+import type { ReactNode as WorkspaceReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -527,6 +529,9 @@ function deckList(decks: LoadedDecks) {
 }
 
 export function GreekPage() {
+  return <StudyWorkspaces language="greek">{props => <GreekWorkspacePage {...props}/>}</StudyWorkspaces>;
+}
+function GreekWorkspacePage({workspace, storage, controls}: {workspace:StudyWorkspace;storage:WorkspaceStorage;controls:WorkspaceReactNode}) {
   const { value: decks, error } = useAsync(async () => {
     const [grammarRules, foundation, lesson3Vocabulary, lesson3Grammar, lesson4Vocabulary, lesson4Grammar, lesson5Vocabulary, lesson5Grammar, lesson6Vocabulary, lesson6Grammar, lesson7Vocabulary, lesson7Grammar, lesson8Vocabulary, lesson8Grammar, lesson9Vocabulary, lesson9Grammar, lesson10Vocabulary, lesson10Grammar, lesson11Vocabulary, lesson11Grammar, lesson12Vocabulary, lesson12Grammar, lesson13Vocabulary, lesson13Grammar, lesson14Vocabulary, lesson14Grammar, lesson15Vocabulary, lesson15Contractions, lesson16Vocabulary, lesson16Grammar, lesson17Vocabulary, lesson17Grammar, lesson18Vocabulary, lesson18Grammar, lesson19Vocabulary, lesson19Grammar, lesson20Vocabulary, lesson20Grammar, lesson21Vocabulary, lesson21Grammar, lesson22Vocabulary, lesson22Grammar, lesson23Vocabulary, lesson23Grammar, lesson24Vocabulary, lesson24Grammar, newTestamentVocabulary] = await Promise.all([
       loadGreekGrammarRulesDeck(),
@@ -559,23 +564,23 @@ export function GreekPage() {
   }, []);
   const { user } = useAuth();
   const savedCards = useSavedCards("greek", user);
-  const excludedCards = useCardExclusions("greek");
+  const excludedCards = useCardExclusions("greek", storage);
   const [searchParams] = useSearchParams();
-  const [initialReviewSetup] = useState(() => loadLocalStudyReviewSetup("greek"));
+  const [initialReviewSetup] = useState(() => loadLocalStudyReviewSetup("greek", storage));
   const [direction, setDirection] = useState<StudyDirection>(initialReviewSetup.direction);
   const [reviewMode, setReviewMode] = useState<SelectionMode>(initialReviewSetup.reviewMode);
   const [adaptiveStrength, setAdaptiveStrength] = useState<1 | 2 | 3>(initialReviewSetup.adaptiveStrength);
-  const [selected, setSelected] = useState<Set<string>>(() => loadGreekFilterSelection(defaultKeys, undefined, allKeys));
-  const [includeSavedCards, setIncludeSavedCards] = useState(() => loadIncludeSavedCards("greek"));
-  const translationVocab = useTranslationVocabStudy("greek", user, direction, excludedCards);
+  const [selected, setSelected] = useState<Set<string>>(() => loadGreekFilterSelection(workspaceScope(workspace) ? [] : defaultKeys, storage, allKeys));
+  const [includeSavedCards, setIncludeSavedCards] = useState(() => loadIncludeSavedCards("greek", storage));
+  const translationVocab = useTranslationVocabStudy("greek", user, direction, excludedCards, storage);
   const resumeSession = useMemo(() => {
     const id = searchParams.get("session"), startedAt = Number(searchParams.get("sessionStartedAt"));
     return id && Number.isFinite(startedAt) && startedAt > 0 ? { id, startedAt } : null;
   }, [searchParams]);
 
-  useEffect(() => { saveGreekFilterSelection(selected); }, [selected]);
-  useEffect(() => { saveIncludeSavedCards("greek", includeSavedCards); }, [includeSavedCards]);
-  useEffect(() => { saveLocalStudyReviewSetup("greek", { direction, reviewMode, adaptiveStrength }); }, [direction, reviewMode, adaptiveStrength]);
+  useEffect(() => { saveGreekFilterSelection(selected, storage); }, [selected]);
+  useEffect(() => { saveIncludeSavedCards("greek", includeSavedCards, storage); }, [includeSavedCards]);
+  useEffect(() => { saveLocalStudyReviewSetup("greek", { direction, reviewMode, adaptiveStrength }, storage); }, [direction, reviewMode, adaptiveStrength]);
 
   const cloudSettings = useSyncedStudySettings("greek", user, {
     version: 1,
@@ -599,7 +604,7 @@ export function GreekPage() {
     setDirection(setup.direction);
     setReviewMode(setup.reviewMode);
     setAdaptiveStrength(setup.adaptiveStrength);
-  });
+  }, workspaceScope(workspace));
 
   function groupKeyForCard(sourceDeck: DeckDefinition, card: StudyCard) {
     if (!decks) return null;
@@ -836,6 +841,7 @@ export function GreekPage() {
 
   return <main className="page-shell study-page">
     <div className="study-page-heading"><div><h1>Greek</h1></div></div>
+    {controls}
     {!user && <div className="guest-banner"><span>You are studying as a guest. Progress stays on this device.</span><Link to="/account">Sign in to sync</Link></div>}
     {(error || savedCards.error || translationVocab.error) && <div className="inline-alert">{error ?? savedCards.error ?? translationVocab.error}</div>}
 
@@ -938,7 +944,8 @@ export function GreekPage() {
       onReviewModeChange={setReviewMode}
       reviewAdaptiveStrength={adaptiveStrength}
       onReviewAdaptiveStrengthChange={setAdaptiveStrength}
-      resumeSession={resumeSession}
+      resumeSession={workspaceScope(workspace) ? null : resumeSession}
+          workspace={workspaceScope(workspace) ? workspace : undefined}
       savedCardRefs={savedCards.refs}
       onToggleSavedCard={savedCards.toggleSaved}
       onDeselectCard={excludedCards.exclude}
