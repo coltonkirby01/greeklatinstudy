@@ -32,10 +32,9 @@ export function shuffledCycleOrder(keys: readonly string[], previousOrder: reado
 }
 
 /**
- * A Greek/Latin filter edit can retain the visible card while changing the
- * eligible keys. Count that already-visible card as the first card in the new
- * cycle, rather than quietly putting it back among the unvisited cards.
- * If the pool did not change, preserve the entire in-progress cycle.
+ * Preserve coverage within an active pass when the selected pool changes.
+ * Keep previously visited cards visited, discard removed cards, and insert
+ * newly eligible cards in random order among the remaining cards.
  */
 export function reconcileShuffleCycle(
   keys: readonly string[],
@@ -44,11 +43,16 @@ export function reconcileShuffleCycle(
   random: () => number = Math.random,
 ): ShuffleCycleState {
   const uniqueKeys = [...new Set(keys)];
+  if (!uniqueKeys.length) return emptyShuffleCycle();
   const signature = [...uniqueKeys].sort().join("|");
-  if (signature === state.signature) return state;
-  if (!uniqueKeys.includes(currentKey)) return emptyShuffleCycle();
-  const remaining = shuffledCycleOrder(uniqueKeys.filter((key) => key !== currentKey), [], undefined, random);
-  return { signature, remaining, lastOrder: [currentKey, ...remaining] };
+  const keySet = new Set(uniqueKeys);
+  const oldRemaining = new Set(state.remaining);
+  if (signature === state.signature && !oldRemaining.has(currentKey)) return state;
+  const visited = state.lastOrder.filter(key => keySet.has(key) && !oldRemaining.has(key));
+  if (keySet.has(currentKey) && !visited.includes(currentKey)) visited.push(currentKey);
+  const visitedSet = new Set(visited);
+  const remaining = shuffledCycleOrder(uniqueKeys.filter(key => !visitedSet.has(key)), [], undefined, random);
+  return { signature, remaining, lastOrder: [...visited, ...remaining] };
 }
 
 export function nextShuffleKey(
@@ -61,8 +65,11 @@ export function nextShuffleKey(
 
   const signature = [...uniqueKeys].sort().join("|");
   const keySet = new Set(uniqueKeys);
-  let remaining = state.signature === signature ? state.remaining.filter((key) => keySet.has(key)) : [];
-  let lastOrder = state.signature === signature ? state.lastOrder.filter((key) => keySet.has(key)) : [];
+  const active = state.signature && state.signature !== signature
+    ? reconcileShuffleCycle(uniqueKeys, state, options.avoidKey ?? "", options.random ?? Math.random)
+    : state;
+  let remaining = active.signature === signature ? active.remaining.filter((key) => keySet.has(key)) : [];
+  let lastOrder = active.signature === signature ? active.lastOrder.filter((key) => keySet.has(key)) : [];
 
   if (!remaining.length) {
     const order = shuffledCycleOrder(uniqueKeys, lastOrder, options.avoidKey, options.random ?? Math.random);
