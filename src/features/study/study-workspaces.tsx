@@ -55,7 +55,7 @@ function WorkspaceManager({language,children}:{language:StudyLanguage;children:(
     if (value && typeof value==="object" && "workspaces" in value) setWorkspaces(parseWorkspaces(value.workspaces));
   },"workspace-catalog");
   useEffect(()=>{try{localStorage.setItem(catalogKey(language,owner),JSON.stringify(workspaces));}catch{/* offline storage unavailable */}},[language,owner,workspaces]);
-  useEffect(()=>{try{sessionStorage.setItem(catalogKey(language,owner)+":active",active.id);}catch{/* unavailable */}},[language,owner,active.id]);
+  useEffect(()=>{if(!catalog.ready)return;try{sessionStorage.setItem(catalogKey(language,owner)+":active",active.id);}catch{/* unavailable */}},[language,owner,active.id,catalog.ready]);
   function canSwitch() {
     if (document.querySelector(".flashcard-scene.is-backtracking")) {setMessage("Save the corrected grade before switching sessions.");return false;}
     return true;
