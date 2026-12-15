@@ -611,7 +611,6 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
   }
   function resetCurrentVisit() {
     if (!current || editingTransaction || checkpoint.blocked.current) return;
-    if (!window.confirm("Reset this page visit across your account? Current visit counters and retry lists will restart. Your saved cards and long-term review history will remain.")) return;
     visitStartedAtRef.current = Math.max(Date.now(), visitStartedAtRef.current + 1);
     setVisitStartedAt(visitStartedAtRef.current);
     visitStartedRef.current = false;
