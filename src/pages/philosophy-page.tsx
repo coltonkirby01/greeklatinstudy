@@ -9,7 +9,8 @@ import {
   PHILOSOPHY_DECK_ID, serializePhilosophyCards,
 } from "../features/philosophy/philosophy-cards";
 import type { PhilosophyCard } from "../features/philosophy/philosophy-cards";
-import "./philosophy-page.css";
+import { inPhilosophyCore } from "../features/philosophy/philosophy-core";
+import { philosophyStyles } from "./philosophy-page-styles";
 
 type Draft = { front: string; back: string; category: string; source: string; notes: string };
 const EMPTY: Draft = { front: "", back: "", category: "", source: "", notes: "" };
@@ -29,7 +30,8 @@ export function PhilosophyPage() {
   const [dirty, setDirty] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(initial.error);
   const [notice, setNotice] = useState("");
-  const [view, setView] = useState<"cards" | "study">("cards");
+  const [view, setView] = useState<"cards" | "study">("study");
+  const [scope, setScope] = useState<"core" | "all">("core");
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -62,17 +64,29 @@ export function PhilosophyPage() {
     }
   }, [cards, dirty]);
 
-  const topics = useMemo(() => [...new Set(cards.map((card) => card.category).filter(Boolean))].sort(), [cards]);
-  const visibleList = useMemo(() => cards.filter((card) => {
+  const coreCards = useMemo(() => cards.filter((card) => inPhilosophyCore(card.id)), [cards]);
+  const activeCards = scope === "core" ? coreCards : cards;
+  const topics = useMemo(() => [...new Set(activeCards.map((card) => card.category).filter(Boolean))].sort(), [activeCards]);
+  const visibleList = useMemo(() => activeCards.filter((card) => {
     const text = [card.front, card.back, card.category, card.source, card.notes].join(" ").toLowerCase();
     return text.includes(query.toLowerCase());
-  }), [cards, query]);
+  }), [activeCards, query]);
+  const authorGroups = useMemo(() => {
+    const groups = new Map<string, PhilosophyCard[]>();
+    for (const card of visibleList) {
+      const author = card.category || "Uncategorized";
+      const group = groups.get(author) ?? [];
+      group.push(card);
+      groups.set(author, group);
+    }
+    return [...groups.entries()];
+  }, [visibleList]);
   const deck = useMemo<DeckDefinition>(() => ({
     id: PHILOSOPHY_DECK_ID, slug: "philosophy-study", title: "Philosophy",
     eyebrow: "Private study room", description: "Personal philosophy flashcards", language: "other",
-    cards: cards.map((card) => ({ ...card, deckId: PHILOSOPHY_DECK_ID })),
+    cards: activeCards.map((card) => ({ ...card, deckId: PHILOSOPHY_DECK_ID })),
     supportsReverse: true,
-  }), [cards]);
+  }), [activeCards]);
   const selectedCards = useMemo(() => category === "all" ? deck.cards : deck.cards.filter((card) => card.category === category), [deck.cards, category]);
 
   function saveCard(event: FormEvent<HTMLFormElement>) {
@@ -153,6 +167,7 @@ export function PhilosophyPage() {
   }
 
   return <main className="page-shell philosophy-page">
+    <style>{philosophyStyles}</style>
     <header className="philosophy-header">
       <Link className="philosophy-brand" to="/"><BookOpenText size={20} /> Greek &amp; Latin Study</Link>
       <span className="philosophy-unlisted">Unlisted page</span>
@@ -160,15 +175,18 @@ export function PhilosophyPage() {
 
     <section className="philosophy-intro">
       <div><p className="eyebrow">Personal study collection</p><h1>Philosophy flashcards</h1><p>Build cards by philosopher, work, or topic; then review them using the existing study system.</p></div>
-      <span className="philosophy-card-count">{cards.length} {cards.length === 1 ? "card" : "cards"}</span>
+      <span className="philosophy-card-count">{activeCards.length} {activeCards.length === 1 ? "card" : "cards"}</span>
     </section>
 
     <div className="philosophy-tabs" role="tablist" aria-label="Philosophy deck sections">
+      <button type="button" role="tab" aria-selected={view === "study"} className={view === "study" ? "is-active" : ""} onClick={() => setView("study")}>Study flashcards</button>
       <button type="button" role="tab" aria-selected={view === "cards"} className={view === "cards" ? "is-active" : ""} onClick={() => setView("cards")}>Manage cards</button>
-      <button type="button" role="tab" aria-selected={view === "study"} className={view === "study" ? "is-active" : ""} onClick={() => setView("study")}>Study</button>
     </div>
-
-    <p className="philosophy-storage-note">The URL is unlisted, not password-protected. Card content is saved in this browser only; it is not published to the website or automatically synchronized to other devices. Export a copy to preserve or transfer it.</p>
+    {cards.length > coreCards.length && <div className="philosophy-scope" role="group" aria-label="Deck size">
+      <button type="button" aria-pressed={scope === "core"} onClick={() => { setScope("core"); setCategory("all"); }}>Essential cards ({coreCards.length})</button>
+      <button type="button" aria-pressed={scope === "all"} onClick={() => { setScope("all"); setCategory("all"); }}>All cards ({cards.length})</button>
+    </div>}
+    <p className="philosophy-storage-note">The complete private link opens this page; anyone who has it can access the deck. Card edits are saved in this browser, not automatically synced. Export a backup to retain your changes.</p>
     {storageError && <p className="philosophy-error" role="alert">{storageError}</p>}
     {notice && <p className="philosophy-notice" role="status">{notice}</p>}
 
@@ -192,10 +210,15 @@ export function PhilosophyPage() {
       <section className="panel-surface philosophy-list" aria-label="Saved philosophy cards">
         <div className="philosophy-list-heading"><h2>Card collection</h2><span>{visibleList.length} shown</span></div>
         <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search questions, authors, or works" aria-label="Search philosophy cards" />
-        {visibleList.length ? <ul>{visibleList.map((card) => <li key={card.id}>
-          <div><span className="philosophy-topic">{card.category || "Uncategorized"}{card.source ? " · " + card.source : ""}</span><strong>{card.front}</strong><p>{card.back}</p></div>
-          <div className="philosophy-item-actions"><button type="button" className="small-outline-button" onClick={() => editCard(card)}>Edit</button><button type="button" className="small-outline-button" aria-label={"Delete card: " + card.front} onClick={() => deleteCard(card)}><Trash2 size={15} /></button></div>
-        </li>)}</ul> : <p className="philosophy-empty">{cards.length ? "No cards match the search." : "No cards yet. Add one above or import a deck."}</p>}
+        {authorGroups.length ? <div className="philosophy-collection-groups">
+          {authorGroups.map(([author, group], index) => <details key={author} className="philosophy-author-group" open={Boolean(query.trim()) || index === 0}>
+            <summary><span className="philosophy-author-name">{author}</span><span className="philosophy-author-count">{group.length} {group.length === 1 ? "card" : "cards"}</span></summary>
+            <ul>{group.map((card) => <li key={card.id}>
+              <div><span className="philosophy-topic">{card.source || "Philosophy"}</span><strong>{card.front}</strong><p>{card.back}</p></div>
+              <div className="philosophy-item-actions"><button type="button" className="small-outline-button" onClick={() => editCard(card)}>Edit</button><button type="button" className="small-outline-button" aria-label={"Delete card: " + card.front} onClick={() => deleteCard(card)}><Trash2 size={15} /></button></div>
+            </li>)}</ul>
+          </details>)}
+        </div> : <p className="philosophy-empty">{cards.length ? "No cards match this search." : "No cards yet. Add one above or import a deck."}</p>}
       </section>
     </div> : <section className="philosophy-study">
       {deck.cards.length ? <>
