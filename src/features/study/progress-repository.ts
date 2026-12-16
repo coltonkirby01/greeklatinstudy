@@ -1,11 +1,16 @@
 import type { User } from "@supabase/supabase-js";
+import { PHILOSOPHY_DECK_ID } from "../philosophy/philosophy-cards";
 import { supabase } from "../../lib/supabase";
 import { LESSON3_GRAMMAR_DECK_ID, purgeRetiredLesson3GrammarProgress, RETIRED_LESSON3_GRAMMAR_CARD_IDS } from "./progress-migrations";
 import type { DeckProgressEnvelope, ReviewDifficulty, ReviewResult } from "./types";
 
-const localKey = (deckId: string) => `greek-latin-study:deck:${deckId}:v2`;
+// Preserve the old key for guest philosophy progress and other decks. Signed-in
+// philosophy caches are scoped to the account; do not upload guest reviews
+// (or another person's offline reviews) merely because an account signs in.
+const localKey = (deckId: string, user?: User | null) =>
+  `greek-latin-study:deck:${deckId}:v2${deckId === PHILOSOPHY_DECK_ID && user ? ":" + user.id : ""}`;
 function safeParse(raw: string | null) { try { return raw ? JSON.parse(raw) as DeckProgressEnvelope : null; } catch { return null; } }
-function rawLocalEnvelope(deckId: string) { return safeParse(localStorage.getItem(localKey(deckId))); }
+function rawLocalEnvelope(deckId: string, user?: User | null) { return safeParse(localStorage.getItem(localKey(deckId, user))); }
 function uniqueReviewIds(...groups: Array<readonly string[] | undefined>) { return [...new Set(groups.flatMap((group) => group ?? []).filter(Boolean))]; }
 
 export function removeDeletedReviewHistory(envelope: DeckProgressEnvelope, reviewIds: readonly string[]) {
@@ -81,21 +86,21 @@ async function purgeRetiredLesson3GrammarReviewEvents(user: User | null, deckId:
   return error?.message ?? null;
 }
 
-export function loadLocalEnvelope(deckId: string) {
-  const local = rawLocalEnvelope(deckId);
+export function loadLocalEnvelope(deckId: string, user?: User | null) {
+  const local = rawLocalEnvelope(deckId, user);
   if (!local) return null;
   const prepared = preparedEnvelope(local);
-  if (JSON.stringify(prepared) !== JSON.stringify(local)) localStorage.setItem(localKey(deckId), JSON.stringify(prepared));
+  if (JSON.stringify(prepared) !== JSON.stringify(local)) localStorage.setItem(localKey(deckId, user), JSON.stringify(prepared));
   return prepared;
 }
 
-export function saveLocalEnvelope(envelope: DeckProgressEnvelope) {
-  const current = rawLocalEnvelope(envelope.deckId);
+export function saveLocalEnvelope(envelope: DeckProgressEnvelope, user?: User | null) {
+  const current = rawLocalEnvelope(envelope.deckId, user);
   const deletedReviewIds = uniqueReviewIds(current?.deletedReviewIds, current?.pendingDeletedReviewIds);
   const sessionDeletedReviewIds = uniqueReviewIds(current?.sessionDeletedReviewIds, envelope.sessionDeletedReviewIds);
   const deletedSessionIds = uniqueReviewIds(current?.deletedSessionIds, envelope.deletedSessionIds);
   const persisted = preparedEnvelope({ ...envelope, sessionDeletedReviewIds, deletedSessionIds }, deletedReviewIds);
-  localStorage.setItem(localKey(persisted.deckId), JSON.stringify(persisted));
+  localStorage.setItem(localKey(persisted.deckId, user), JSON.stringify(persisted));
 }
 
 export function mergeProgressEnvelopes(local: DeckProgressEnvelope | null, remote: DeckProgressEnvelope | null) {
@@ -127,12 +132,12 @@ export function mergeProgressEnvelopes(local: DeckProgressEnvelope | null, remot
 }
 
 export async function loadProgressEnvelope(deckId: string, user: User | null) {
-  const local = loadLocalEnvelope(deckId); if (!supabase || !user) return { envelope: local, source: "local" as const, syncError: null };
+  const local = loadLocalEnvelope(deckId, user); if (!supabase || !user) return { envelope: local, source: "local" as const, syncError: null };
   const { data, error } = await supabase.from("user_deck_states").select("state, updated_at").eq("user_id", user.id).eq("deck_id", deckId).maybeSingle();
   if (error) return { envelope: local, source: "local" as const, syncError: error.message };
   const remote = data?.state as DeckProgressEnvelope | null | undefined, winner = mergeProgressEnvelopes(local, remote ?? null);
   if (winner) {
-    saveLocalEnvelope(winner);
+    saveLocalEnvelope(winner, user);
     const needsPush = !remote
       || Object.entries(winner.modes).some(([key, mode]) => !remote.modes[key] || mode.updatedAt > remote.modes[key].updatedAt)
       || (winner.savedCardsUpdatedAt ?? 0) > (remote.savedCardsUpdatedAt ?? 0)
@@ -149,13 +154,13 @@ export async function loadProgressEnvelope(deckId: string, user: User | null) {
 }
 
 export async function saveProgressEnvelope(envelope: DeckProgressEnvelope, user: User | null) {
-  const current = rawLocalEnvelope(envelope.deckId);
+  const current = rawLocalEnvelope(envelope.deckId, user);
   const pendingDeletedReviewIds = uniqueReviewIds(current?.pendingDeletedReviewIds, envelope.pendingDeletedReviewIds);
   const deletedReviewIds = uniqueReviewIds(current?.deletedReviewIds, current?.pendingDeletedReviewIds, envelope.deletedReviewIds, pendingDeletedReviewIds);
   const sessionDeletedReviewIds = uniqueReviewIds(current?.sessionDeletedReviewIds, envelope.sessionDeletedReviewIds);
   const deletedSessionIds = uniqueReviewIds(current?.deletedSessionIds, envelope.deletedSessionIds);
   const localPersisted = preparedEnvelope({ ...envelope, pendingDeletedReviewIds, sessionDeletedReviewIds, deletedSessionIds }, deletedReviewIds, true);
-  localStorage.setItem(localKey(localPersisted.deckId), JSON.stringify(localPersisted));
+  localStorage.setItem(localKey(localPersisted.deckId, user), JSON.stringify(localPersisted));
   if (!supabase || !user) return { cloud: false };
 
   const cloudPersisted = preparedEnvelope(localPersisted, deletedReviewIds, false);
@@ -163,12 +168,12 @@ export async function saveProgressEnvelope(envelope: DeckProgressEnvelope, user:
   if (error) throw error;
   if (pendingDeletedReviewIds.length) {
     await deleteReviewEvents(user, pendingDeletedReviewIds);
-    const latest = rawLocalEnvelope(envelope.deckId);
+    const latest = rawLocalEnvelope(envelope.deckId, user);
     if (latest) {
       const completed = new Set(pendingDeletedReviewIds);
       const remaining = (latest.pendingDeletedReviewIds ?? []).filter((id) => !completed.has(id));
       const cleaned = preparedEnvelope({ ...latest, pendingDeletedReviewIds: remaining }, deletedReviewIds, true);
-      localStorage.setItem(localKey(cleaned.deckId), JSON.stringify(cleaned));
+      localStorage.setItem(localKey(cleaned.deckId, user), JSON.stringify(cleaned));
     }
   }
   const retiredCleanupError = await purgeRetiredLesson3GrammarReviewEvents(user, envelope.deckId);

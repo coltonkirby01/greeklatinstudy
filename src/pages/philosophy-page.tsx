@@ -1,27 +1,50 @@
 import { Download, FileUp, Plus, Trash2, BookOpenText } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import type { FormEvent } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { StudySession } from "../features/study/study-session";
+import { useAuth } from "../features/auth/auth-context";
+import { MultiSourceStudySession, type StudySourceDefinition } from "../features/study/multi-source-study-session";
+import { useCardExclusions } from "../features/study/card-exclusions";
+import { loadIncludeSavedCards, saveIncludeSavedCards, savedCardRef, useSavedCards } from "../features/study/saved-cards";
+import { SavedCardsFilter } from "../features/study/saved-cards-filter";
+import { StudyWorkspaces, workspaceScope, type StudyWorkspace, type WorkspaceStorage } from "../features/study/study-workspaces";
+import { loadLocalStudyReviewSetup, normalizeStudyReviewSetup, restoreCardExclusions, saveLocalStudyReviewSetup, useSyncedStudySettings } from "../features/study/synced-study-settings";
 import { SelectedCardsProvider } from "../features/study/selected-cards-context";
 import { StudyFilterMenu, FilterSection, FilterDisclosure, FilterCheckbox, FilterDirectionControl } from "../features/study/study-filter-menu";
-import type { DeckDefinition, StudyDirection } from "../features/study/types";
+import type { DeckDefinition, SelectionMode, StudyDirection } from "../features/study/types";
 import {
   mergePhilosophyCards, parsePhilosophyExport, PHILOSOPHY_CARDS_KEY,
   PHILOSOPHY_DECK_ID, serializePhilosophyCards,
 } from "../features/philosophy/philosophy-cards";
 import type { PhilosophyCard } from "../features/philosophy/philosophy-cards";
+import { PhilosophyCardAudio } from "../features/philosophy/philosophy-card-audio";
 import { inPhilosophyCore } from "../features/philosophy/philosophy-core";
 import { philosophyStyles } from "./philosophy-page-styles";
 
 type Draft = { front: string; back: string; category: string; source: string; notes: string };
 const EMPTY: Draft = { front: "", back: "", category: "", source: "", notes: "" };
-const SELECTED_KEY = "greek-latin-study:philosophy-excluded-cards:v1";
-function loadExcludedCards(): Set<string> {
-  try {
-    const stored: unknown = JSON.parse(localStorage.getItem(SELECTED_KEY) ?? "[]");
-    return new Set(Array.isArray(stored) ? stored.filter((item): item is string => typeof item === "string") : []);
-  } catch { return new Set(); }
+const PhilosophyStats = lazy(() => import("./stats-page").then(module => ({ default: module.PhilosophyStats })));
+const LEGACY_EXCLUDED_KEY = "greek-latin-study:philosophy-excluded-cards:v1";
+const EXCLUDED_KEY = "greeklatinstudy:philosophy:card-exclusions:v1";
+const SCOPE_KEY = "greeklatinstudy:philosophy-filters:v1";
+type Scope = "core" | "all";
+
+function legacyCompatibleStorage(storage: WorkspaceStorage, migrateLegacy: boolean): WorkspaceStorage {
+  return {
+    setItem: storage.setItem,
+    getItem(key) {
+      try {
+        const current = storage.getItem(key);
+        if (current !== null || key !== EXCLUDED_KEY || !migrateLegacy) return current;
+        const legacy: unknown = JSON.parse(localStorage.getItem(LEGACY_EXCLUDED_KEY) ?? "[]");
+        return Array.isArray(legacy) ? JSON.stringify(legacy.filter((id): id is string =>
+          typeof id === "string").map(id => savedCardRef(PHILOSOPHY_DECK_ID, id))) : null;
+      } catch { return null; }
+    },
+  };
+}
+function loadScope(storage: WorkspaceStorage): Scope {
+  return storage.getItem(SCOPE_KEY) === '"all"' ? "all" : "core";
 }
 
 function loadInitialCards(): { cards: PhilosophyCard[]; error: string | null } {
@@ -34,19 +57,55 @@ function loadInitialCards(): { cards: PhilosophyCard[]; error: string | null } {
 }
 
 export function PhilosophyPage() {
+  return <StudyWorkspaces language="philosophy">{props => <PhilosophyWorkspacePage {...props} />}</StudyWorkspaces>;
+}
+
+function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, controls }: {
+  workspace: StudyWorkspace; storage: WorkspaceStorage; controls: ReactNode;
+}) {
+  const { user, configured } = useAuth();
+  const storage = useMemo(() => legacyCompatibleStorage(workspaceStorage, !workspaceScope(workspace)), [workspace, workspaceStorage]);
   const initial = useMemo(loadInitialCards, []);
   const [cards, setCards] = useState<PhilosophyCard[]>(initial.cards);
   const [dirty, setDirty] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(initial.error);
   const [notice, setNotice] = useState("");
-  const [view, setView] = useState<"cards" | "study">("study");
-  const [scope, setScope] = useState<"core" | "all">("core");
+  const [view, setView] = useState<"cards" | "study" | "stats">("study");
+  const [statsSessionId, setStatsSessionId] = useState<string | null>(null);
+  const [resumeSession, setResumeSession] = useState<{id: string; startedAt: number; name?: string} | null>(null);
+  const [scope, setScope] = useState(() => loadScope(storage));
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [excludedCardIds, setExcludedCardIds] = useState<Set<string>>(loadExcludedCards);
-  const [direction, setDirection] = useState<StudyDirection>("forward");
+  const excludedCards = useCardExclusions("philosophy", storage);
+  const savedCards = useSavedCards("philosophy", user);
+  const [includeSavedCards, setIncludeSavedCards] = useState(() => loadIncludeSavedCards("philosophy", storage));
+  const [initialSetup] = useState(() => loadLocalStudyReviewSetup("philosophy", storage));
+  const [direction, setDirection] = useState<StudyDirection>(initialSetup.direction);
+  const [reviewMode, setReviewMode] = useState<SelectionMode>(initialSetup.reviewMode);
+  const [adaptiveStrength, setAdaptiveStrength] = useState<1 | 2 | 3>(initialSetup.adaptiveStrength);
   const [importing, setImporting] = useState(false);
+  const cloudSettings = useSyncedStudySettings("philosophy", user, {
+    version: 1, scope, direction, reviewMode, adaptiveStrength, includeSavedCards,
+    excludedCardRefs: [...excludedCards.refs].sort(),
+  }, (value) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return;
+    const stored = value as Record<string, unknown>;
+    if (stored.scope === "core" || stored.scope === "all") setScope(stored.scope);
+    if (typeof stored.includeSavedCards === "boolean") setIncludeSavedCards(stored.includeSavedCards);
+    const exclusions = restoreCardExclusions(stored.excludedCardRefs);
+    if (exclusions) excludedCards.replace(exclusions);
+    const setup = normalizeStudyReviewSetup(stored);
+    setDirection(setup.direction);
+    setReviewMode(setup.reviewMode);
+    setAdaptiveStrength(setup.adaptiveStrength);
+  }, workspaceScope(workspace));
+
+  useEffect(() => {
+    try { storage.setItem(SCOPE_KEY, JSON.stringify(scope)); } catch { /* Local storage unavailable. */ }
+    saveIncludeSavedCards("philosophy", includeSavedCards, storage);
+    saveLocalStudyReviewSetup("philosophy", { direction, reviewMode, adaptiveStrength }, storage);
+  }, [scope, includeSavedCards, direction, reviewMode, adaptiveStrength, storage]);
 
   useEffect(() => {
     const previousTitle = document.title;
@@ -73,8 +132,6 @@ export function PhilosophyPage() {
     }
   }, [cards, dirty]);
 
-  useEffect(() => { try { localStorage.setItem(SELECTED_KEY, JSON.stringify([...excludedCardIds])); } catch { /* Keep the current in-memory selection if storage is unavailable. */ } }, [excludedCardIds]);
-
   const coreCards = useMemo(() => cards.filter((card) => inPhilosophyCore(card.id)), [cards]);
   const activeCards = scope === "core" ? coreCards : cards;
   const topicGroups = useMemo(() => {
@@ -87,12 +144,27 @@ export function PhilosophyPage() {
     }
     return [...groups.entries()];
   }, [activeCards]);
+  function isSelected(id: string) { return !excludedCards.isExcluded(PHILOSOPHY_DECK_ID, id); }
   function selectCards(ids: readonly string[], checked: boolean) {
-    setExcludedCardIds((current) => {
-      const next = new Set(current);
-      for (const id of ids) checked ? next.delete(id) : next.add(id);
-      return next;
-    });
+    excludedCards.setMany(ids.map(cardId => ({ deckId: PHILOSOPHY_DECK_ID, cardId })), !checked);
+  }
+  const savedEntries = useMemo(() => cards.flatMap(card => {
+    const key = savedCardRef(PHILOSOPHY_DECK_ID, card.id);
+    return savedCards.refs.has(key) ? [{ key, card }] : [];
+  }), [cards, savedCards.refs]);
+  function changeSavedCards(checked: boolean) {
+    setIncludeSavedCards(checked);
+    if (checked) selectCards(savedEntries.map(({ card }) => card.id), true);
+  }
+  function changeSavedEntries(keys: readonly string[], checked: boolean) {
+    const targets = new Set(keys);
+    const ids = savedEntries.filter(entry => targets.has(entry.key)).map(({card}) => card.id);
+    if (!ids.length) return;
+    if (checked && !includeSavedCards) {
+      setIncludeSavedCards(true);
+      selectCards(savedEntries.map(({ card }) => card.id), false);
+    }
+    selectCards(ids, checked);
   }
 
   const visibleList = useMemo(() => activeCards.filter((card) => {
@@ -112,10 +184,21 @@ export function PhilosophyPage() {
   const deck = useMemo<DeckDefinition>(() => ({
     id: PHILOSOPHY_DECK_ID, slug: "philosophy-study", title: "Philosophy",
     eyebrow: "Private study room", description: "Personal philosophy flashcards", language: "other",
-    cards: activeCards.map((card) => ({ ...card, deckId: PHILOSOPHY_DECK_ID })),
+    cards: cards.map((card) => ({ ...card, deckId: PHILOSOPHY_DECK_ID })),
     supportsReverse: true,
-  }), [activeCards]);
-  const selectedCards = useMemo(() => deck.cards.filter((card) => !excludedCardIds.has(card.id)), [deck.cards, excludedCardIds]);
+  }), [cards]);
+  const selectedCards = useMemo(() => {
+    const scopeIds = new Set(activeCards.map(card => card.id));
+    return deck.cards.filter(card => {
+      const ref = savedCardRef(deck.id, card.id);
+      return !excludedCards.refs.has(ref) && (scopeIds.has(card.id) || (includeSavedCards && savedCards.refs.has(ref)));
+    });
+  }, [activeCards, deck, excludedCards.refs, includeSavedCards, savedCards.refs]);
+  const sources = useMemo<StudySourceDefinition[]>(() => selectedCards.length ? [{
+    id: PHILOSOPHY_DECK_ID, label: "Philosophy", deck, cards: selectedCards, studyKey: direction, direction,
+  }] : [], [deck, direction, selectedCards]);
+  const resetKey = JSON.stringify([scope, direction, selectedCards.map(card => card.id)]);
+  const studyReady = cloudSettings.ready && savedCards.ready;
 
   function saveCard(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -202,23 +285,35 @@ export function PhilosophyPage() {
     </header>
 
     <section className="philosophy-intro">
-      <div><p className="eyebrow">Personal study collection</p><h1>Philosophy flashcards</h1><p>Build cards by philosopher, work, or topic; then review them using the existing study system.</p></div>
+      <div><p className="eyebrow">Personal study collection</p><h1>Philosophy flashcards</h1><p>Choose Essential or All, then study by author or from Saved Cards. Workspaces and Stats use the same study tools as the language decks.</p></div>
       <span className="philosophy-card-count">{activeCards.length} {activeCards.length === 1 ? "card" : "cards"}</span>
     </section>
 
     <div className="philosophy-tabs" role="tablist" aria-label="Philosophy deck sections">
-      <button type="button" role="tab" aria-selected={view === "study"} className={view === "study" ? "is-active" : ""} onClick={() => setView("study")}>Study flashcards</button>
+      <button type="button" role="tab" aria-selected={view === "study"} className={view === "study" ? "is-active" : ""} onClick={() => { setResumeSession(null); setView("study"); }}>Study flashcards</button>
       <button type="button" role="tab" aria-selected={view === "cards"} className={view === "cards" ? "is-active" : ""} onClick={() => setView("cards")}>Manage cards</button>
+      <button type="button" role="tab" aria-selected={view === "stats"} className={view === "stats" ? "is-active" : ""} onClick={() => { setStatsSessionId(null); setView("stats"); }}>Stats</button>
     </div>
-    {cards.length > coreCards.length && <div className="philosophy-scope" role="group" aria-label="Deck size">
-      <button type="button" aria-pressed={scope === "core"} onClick={() => setScope("core")}>Essential cards ({coreCards.length})</button>
-      <button type="button" aria-pressed={scope === "all"} onClick={() => setScope("all")}>All cards ({cards.length})</button>
+    {view === "study" && controls}
+    {view === "study" && <p className="philosophy-storage-note">{user
+      ? "Sessions, saved cards, and review progress sync to this study account."
+      : configured
+        ? <>Guest study is saved on this device. <Link to="/account" target="_blank" rel="noopener noreferrer">Sign in to your study account</Link> to sync across devices, then return to this private tab.</>
+        : "Guest study is saved on this device."}</p>}
+    {view !== "stats" && cards.length > coreCards.length && <div className="philosophy-scope" role="group" aria-label="Deck size">
+      <button type="button" disabled={!cloudSettings.ready} aria-pressed={scope === "core"} onClick={() => setScope("core")}>Essential cards ({coreCards.length})</button>
+      <button type="button" disabled={!cloudSettings.ready} aria-pressed={scope === "all"} onClick={() => setScope("all")}>All cards ({cards.length})</button>
     </div>}
     {view === "cards" && <p className="philosophy-storage-note">The complete private link opens this page; anyone who has it can access the deck. Card edits are saved in this browser, not automatically synced. Export a backup to retain your changes.</p>}
     {storageError && <p className="philosophy-error" role="alert">{storageError}</p>}
     {notice && <p className="philosophy-notice" role="status">{notice}</p>}
 
-    {view === "cards" ? <div className="philosophy-manager">
+    {view === "stats" ? <Suspense fallback={<p role="status">Loading philosophy Stats…</p>}>
+      <PhilosophyStats deck={deck} initialSessionId={statsSessionId} onStudy={session => {
+        setResumeSession(session?.id === workspace.id ? null : session ?? null);
+        setView("study");
+      }} />
+    </Suspense> : view === "cards" ? <div className="philosophy-manager">
       <section className="panel-surface philosophy-editor" aria-label="Card editor">
         <h2>{editingId ? "Edit card" : "Add a card"}</h2>
         <form onSubmit={saveCard}>
@@ -249,37 +344,49 @@ export function PhilosophyPage() {
         </div> : <p className="philosophy-empty">{cards.length ? "No cards match this search." : "No cards yet. Add one above or import a deck."}</p>}
       </section>
     </div> : <section className="philosophy-study">
-      <StudyFilterMenu summary={`${selectedCards.length} of ${activeCards.length} cards selected`}>
+      {(cloudSettings.error || savedCards.error) && <p className="inline-alert" role="status">Account sync needs attention: {cloudSettings.error ?? savedCards.error}</p>}
+      {!studyReady ? <p className="panel-surface study-loading" role="status">Loading your study setup…</p> : <>
+      <StudyFilterMenu summary={`${selectedCards.length} cards selected`}>
         <FilterSection title="Study direction" description="Forward and Reverse retain separate review histories.">
           <FilterDirectionControl direction={direction} onChange={setDirection} labels={{ forward: "Question → Answer", reverse: "Answer → Question" }} />
         </FilterSection>
         <FilterSection title="Quick select" description="Select or deselect the current essential/full study pool." onAll={() => selectCards(activeCards.map((card) => card.id), true)} onNone={() => selectCards(activeCards.map((card) => card.id), false)}>
           <span className="philosophy-filter-tip">Use the author headings below to choose topics or individual cards without resetting review history.</span>
         </FilterSection>
+        <SavedCardsFilter items={savedEntries.map(({key, card}) => ({
+          key, label: card.front, category: card.category || "Uncategorized",
+          checked: includeSavedCards && isSelected(card.id),
+        }))} ready={savedCards.ready} onAllChange={changeSavedCards}
+          onItemChange={(key, checked) => changeSavedEntries([key], checked)} onItemsChange={changeSavedEntries} />
         {topicGroups.map(([author, group]) => {
-          const selectedCount = group.filter((card) => !excludedCardIds.has(card.id)).length;
+          const selectedCount = group.filter((card) => isSelected(card.id)).length;
           return <FilterDisclosure key={author} title={author} count={group.length} summary={`${selectedCount} of ${group.length} cards selected`}
             checked={selectedCount === group.length} mixed={selectedCount > 0 && selectedCount < group.length}
             onCheckedChange={(checked) => selectCards(group.map((card) => card.id), checked)}>
             <FilterSection title={author} description="Choose individual cards.">
-              {group.map((card) => <FilterCheckbox key={card.id} label={card.front} checked={!excludedCardIds.has(card.id)} onChange={(checked) => selectCards([card.id], checked)} hint={card.source || undefined} />)}
+              {group.map((card) => <FilterCheckbox key={card.id} label={card.front} checked={isSelected(card.id)} onChange={(checked) => selectCards([card.id], checked)} hint={card.source || undefined} />)}
             </FilterSection>
           </FilterDisclosure>;
         })}
       </StudyFilterMenu>
       {selectedCards.length ? <SelectedCardsProvider items={selectedCards.map((card) => ({ key: `${deck.id}:${card.id}`, deckId: deck.id, cardId: card.id, label: `${card.category || "Philosophy"} · ${card.front}` }))}
         onChange={(item, checked) => selectCards([item.cardId], checked)}>
-        <StudySession deck={deck} cards={selectedCards} studyKey={direction} direction={direction}
-          unifiedControls
-          directionLabels={{ forward: "Question → Answer", reverse: "Answer → Question" }}
-          cardMeta={(card) => card.source ?? ""}
-          renderFront={(_card, copy) => <span className="study-prompt philosophy-copy">{copy.prompt}</span>}
-          renderBack={(card, copy) => <div className="answer-block"><strong className="study-answer philosophy-copy">{copy.answer}</strong>{card.notes && <span className="answer-notes philosophy-copy">{card.notes}</span>}</div>}
+        <MultiSourceStudySession deck={deck} sources={sources} direction={direction} resetKey={resetKey}
+          workspace={workspaceScope(workspace) && !resumeSession ? workspace : undefined}
+          resumeSession={resumeSession}
+          onOpenStats={id => { setStatsSessionId(id); setView("stats"); }}
+          reviewMode={reviewMode} onReviewModeChange={setReviewMode}
+          reviewAdaptiveStrength={adaptiveStrength} onReviewAdaptiveStrengthChange={setAdaptiveStrength}
+          savedCardRefs={savedCards.refs} onToggleSavedCard={savedCards.toggleSaved}
+          onDeselectCard={excludedCards.exclude} onRestoreCard={excludedCards.restore}
+          renderFront={(_card, copy) => <><span className="study-prompt philosophy-copy">{copy.prompt}</span><PhilosophyCardAudio text={copy.prompt} /></>}
+          renderBack={(card, copy) => <div className="answer-block"><strong className="study-answer philosophy-copy">{copy.answer}</strong>{card.notes && <span className="answer-notes philosophy-copy">{card.notes}</span>}{card.source && <small>{card.source}</small>}<PhilosophyCardAudio text={copy.answer} /></div>}
         />
       </SelectedCardsProvider> : <section className="panel-surface philosophy-empty">
         <h2>No cards currently selected</h2><p>Open Choose cards to select individual authors or restore the whole pool.</p>
         <button type="button" className="primary-button" onClick={() => selectCards(activeCards.map((card) => card.id), true)}>Select all {activeCards.length} cards</button>
       </section>}
+      </>}
       {cards.length === 0 && <button type="button" className="small-outline-button" onClick={() => setView("cards")}>Add cards</button>}
     </section>}
   </main>;

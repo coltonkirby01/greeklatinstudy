@@ -1,9 +1,10 @@
+import type { StudyLanguage } from "./synced-study-settings";
 import { useEffect, useCallback, useRef, useState } from "react";
 import type { Json } from "../../lib/database.types";
 import type { MarkedFlashCycle } from "./marked-flash-cycle";
 import type { ShuffleCycleState } from "./shuffle-cycle";
 import { canonicalSettingsJson } from "./synced-study-settings";
-type Language = "greek" | "latin";
+type Language = StudyLanguage;
 type Meta = { id: string; startedAt: number; name?: string };
 export type Checkpoint = {
   version: 1; signature: string; session: Meta; visitStartedAt: number; currentKey: string;

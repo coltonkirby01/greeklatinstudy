@@ -144,7 +144,7 @@ export function HowSiteWorks() {
         <details className="site-guide-section">
           <summary>Accounts and cloud sync</summary>
           <div>
-            <p>When signed in, progress, sessions, saved cards, Translation Helper texts and vocabulary choices, timing, and review history synchronize with your private account so the same learning state can continue on another device. Guest study can work locally on the current device, but cloud synchronization requires an account.</p>
+            <p>When signed in, progress, sessions, saved cards, Translation Helper texts and vocabulary choices, timing, and review history synchronize with your private account so the same learning state can continue on another device. Guest study can work locally on the current device, but cloud synchronization requires an account. To pick up a named workspace on another device, sign in with the same account and select that workspace from its menu.</p>
             <p>Signing in does not create separate learning histories for Learner, Reviewer, or custom sessions. Those sessions all belong to the same account and share the same underlying long-term card memory.</p>
           </div>
         </details>

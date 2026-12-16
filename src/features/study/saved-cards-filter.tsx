@@ -28,7 +28,8 @@ export function savedCardCategory(card: StudyCard): string {
 
 const categoryOrder = ["Nouns", "Verbs", "Adjectives", "Adverbs", "Pronouns", "Prepositions", "Conjunctions and particles", "Participles", "Numerals", "Grammar and forms", "Other / unclassified"];
 export function groupSavedCards(items: readonly SavedCardFilterItem[]) {
-  return categoryOrder.flatMap(category => {
+  const extra = [...new Set(items.map(item => item.category).filter((category): category is string => typeof category === "string" && category.length > 0 && !categoryOrder.includes(category)))].sort((a, b) => a.localeCompare(b));
+  return [...categoryOrder, ...extra].flatMap(category => {
     const cards = items.filter(item => (item.category ?? "Other / unclassified") === category);
     return cards.length ? [{ category, cards, selected: cards.filter(card => card.checked).length }] : [];
   });

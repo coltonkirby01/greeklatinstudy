@@ -1,9 +1,10 @@
+import type { StudyLanguage } from "./synced-study-settings";
 import type { User } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createEnvelope } from "./engine";
 import { loadProgressEnvelope, saveProgressEnvelope } from "./progress-repository";
 
-export type SavedCardLanguage = "greek" | "latin";
+export type SavedCardLanguage = StudyLanguage;
 
 const savedDeckId = (language: SavedCardLanguage, user: User | null) => user ? `user-saved-cards-${language}:${user.id}` : `guest-saved-cards-${language}`;
 const savedFilterKey = (language: SavedCardLanguage) => `greeklatinstudy:${language}:include-saved-cards:v1`;

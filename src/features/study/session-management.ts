@@ -1,9 +1,12 @@
+import { PHILOSOPHY_DECK_ID } from "../philosophy/philosophy-cards";
 import { builtinSessionDeckIds, builtinSourceLabel } from "./builtin-study-catalog";
 import type { DeckProgressEnvelope, ReviewRecord } from "./types";
 
+export type StudySessionLanguage = "Greek" | "Latin" | "Philosophy";
+
 export type ManagedSession = {
   id: string;
-  language: "Greek" | "Latin";
+  language: StudySessionLanguage;
   sources: string[];
   startedAt: number;
   lastReviewedAt: number;
@@ -21,27 +24,28 @@ export type SessionMutation = {
 };
 
 type SessionReview = {
-  language: "Greek" | "Latin";
+  language: StudySessionLanguage;
   source: string;
   review: ReviewRecord;
 };
 
 export type BuiltinSessionKind = "learner" | "reviewer";
+const STUDY_SESSION_LANGUAGES = ["Greek", "Latin", "Philosophy"] as const;
 const BUILTIN_SESSION_KINDS = ["learner", "reviewer"] as const;
 
-export function builtinSessionId(language: "Greek" | "Latin", kind: BuiltinSessionKind) {
+export function builtinSessionId(language: StudySessionLanguage, kind: BuiltinSessionKind) {
   return `builtin-${language.toLowerCase()}-${kind}`;
 }
 
 export function builtinSessionNameFromId(id: string) {
-  if (id === builtinSessionId("Greek", "learner") || id === builtinSessionId("Latin", "learner")) return "Learner";
-  if (id === builtinSessionId("Greek", "reviewer") || id === builtinSessionId("Latin", "reviewer")) return "Reviewer";
+  if (STUDY_SESSION_LANGUAGES.some(language => id === builtinSessionId(language, "learner"))) return "Learner";
+  if (STUDY_SESSION_LANGUAGES.some(language => id === builtinSessionId(language, "reviewer"))) return "Reviewer";
   return null;
 }
 
 export function isBuiltinSessionId(id: string) { return builtinSessionNameFromId(id) !== null; }
 
-export function builtinManagedSessions(language: "Greek" | "Latin"): ManagedSession[] {
+export function builtinManagedSessions(language: StudySessionLanguage): ManagedSession[] {
   return BUILTIN_SESSION_KINDS.map((kind) => ({
     id: builtinSessionId(language, kind),
     language,
@@ -54,15 +58,16 @@ export function builtinManagedSessions(language: "Greek" | "Latin"): ManagedSess
   }));
 }
 
-export function sessionDeckIdsForLanguage(language: "Greek" | "Latin") {
-  return builtinSessionDeckIds(language);
+export function sessionDeckIdsForLanguage(language: StudySessionLanguage) {
+  return language === "Philosophy" ? [PHILOSOPHY_DECK_ID] : builtinSessionDeckIds(language);
 }
 
-function deckLanguage(deckId: string): "Greek" | "Latin" {
+function deckLanguage(deckId: string): StudySessionLanguage {
+  if (deckId === PHILOSOPHY_DECK_ID) return "Philosophy";
   return deckId.startsWith("greek-") || deckId.startsWith("alpha-omega-") ? "Greek" : "Latin";
 }
 
-function sourceLabel(deckId: string, studyKey: string) { return builtinSourceLabel(deckId, studyKey); }
+function sourceLabel(deckId: string, studyKey: string) { return deckId === PHILOSOPHY_DECK_ID ? (studyKey === "reverse" ? "Answer → Question" : "Question → Answer") : builtinSourceLabel(deckId, studyKey); }
 
 export function sessionCustomNameFromReviews(reviews: Array<Pick<ReviewRecord, "sessionName" | "reviewedAt">>) {
   let latest: { name: string; reviewedAt: number } | null = null;
@@ -74,7 +79,7 @@ export function sessionCustomNameFromReviews(reviews: Array<Pick<ReviewRecord, "
   return latest?.name;
 }
 
-function summarizeChronologicalSession(id: string, language: "Greek" | "Latin", entries: SessionReview[], inferred: boolean): ManagedSession {
+function summarizeChronologicalSession(id: string, language: StudySessionLanguage, entries: SessionReview[], inferred: boolean): ManagedSession {
   const sources: string[] = [];
   const reviewIds: string[] = [];
   let startedAt = Number.POSITIVE_INFINITY;
@@ -106,7 +111,7 @@ function summarizeChronologicalSession(id: string, language: "Greek" | "Latin", 
 }
 
 export function collectManagedSessions(envelopes: Record<string, DeckProgressEnvelope | null>) {
-  const reviewsByLanguage: Record<"Greek" | "Latin", SessionReview[]> = { Greek: [], Latin: [] };
+  const reviewsByLanguage: Record<StudySessionLanguage, SessionReview[]> = { Greek: [], Latin: [], Philosophy: [] };
   for (const [deckId, envelope] of Object.entries(envelopes)) {
     if (!envelope) continue;
     const language = deckLanguage(deckId);
@@ -123,7 +128,7 @@ export function collectManagedSessions(envelopes: Record<string, DeckProgressEnv
   }
 
   const sessions: ManagedSession[] = [];
-  for (const language of ["Greek", "Latin"] as const) {
+  for (const language of STUDY_SESSION_LANGUAGES) {
     const languageReviews = reviewsByLanguage[language].sort((a, b) => a.review.reviewedAt - b.review.reviewedAt);
     const explicit = new Map<string, SessionReview[]>();
     const legacy: SessionReview[] = [];
@@ -181,7 +186,7 @@ function mergeManagedSessionSummaries(current: ManagedSession, incoming: Managed
   };
 }
 
-export function managedSessionsForLanguage(envelopes: Record<string, DeckProgressEnvelope | null>, language: "Greek" | "Latin") {
+export function managedSessionsForLanguage(envelopes: Record<string, DeckProgressEnvelope | null>, language: StudySessionLanguage) {
   const existing = collectManagedSessions(envelopes).filter((session) => session.language === language);
   const byId = new Map<string, ManagedSession>();
 

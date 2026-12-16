@@ -1,7 +1,8 @@
+import type { StudyLanguage } from "./synced-study-settings";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { savedCardRef } from "./saved-cards";
 
-export type CardExclusionLanguage = "greek" | "latin";
+export type CardExclusionLanguage = StudyLanguage;
 export type CardSelectionRef = { deckId: string; cardId: string };
 
 type StorageLike = {

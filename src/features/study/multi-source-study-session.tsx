@@ -10,7 +10,7 @@ import { deleteReviewEvent, loadLocalEnvelope, loadProgressEnvelope, mergeProgre
 import { beginMarkedFlashCycle, recordMarkedFlashGrade, restartMarkedFlashCycle, type MarkedFlashCycle } from "./marked-flash-cycle";
 import { savedCardRef } from "./saved-cards";
 import { intrinsicCardDifficulty } from "./scoring";
-import { builtinSessionId, displayManagedSessionName, managedSessionsForLanguage, sessionDeckIdsForLanguage, type BuiltinSessionKind, type ManagedSession } from "./session-management";
+import { builtinSessionId, displayManagedSessionName, managedSessionsForLanguage, sessionDeckIdsForLanguage, type BuiltinSessionKind, type ManagedSession, type StudySessionLanguage } from "./session-management";
 import { autoReviewDefaults, selectedPoolVisitProgress, wasMarkedDuringVisit } from "./session-review";
 import { emptyShuffleCycle, nextShuffleKey, reconcileShuffleCycle } from "./shuffle-cycle";
 import "./study-gate.css";
@@ -38,7 +38,7 @@ const WARMUP_CARDS = 5;
 
 let sharedStudyWrites: Promise<void> = Promise.resolve();
 const makeCustomSession = (): SessionMeta => ({ id: crypto.randomUUID(), startedAt: Date.now() });
-const makeBuiltinSession = (language: "Greek" | "Latin", kind: BuiltinSessionKind): SessionMeta => ({ id: builtinSessionId(language, kind), startedAt: Date.now(), name: kind === "learner" ? "Learner" : "Reviewer" });
+const makeBuiltinSession = (language: StudySessionLanguage, kind: BuiltinSessionKind): SessionMeta => ({ id: builtinSessionId(language, kind), startedAt: Date.now(), name: kind === "learner" ? "Learner" : "Reviewer" });
 
 type Props = {
   deck: DeckDefinition;
@@ -55,6 +55,7 @@ type Props = {
   onToggleSavedCard?: (deckId: string, cardId: string) => void;
   onDeselectCard?: (deckId: string, cardId: string) => void;
   onRestoreCard?: (deckId: string, cardId: string) => void;
+  onOpenStats?: (sessionId: string) => void;
   reviewMode?: SelectionMode;
   onReviewModeChange?: (mode: SelectionMode) => void;
   reviewAdaptiveStrength?: AdaptiveStrength;
@@ -101,7 +102,7 @@ export function sessionWasDeleted(envelopes: Record<string, DeckProgressEnvelope
   return Object.values(envelopes).some((envelope) => envelope?.deletedSessionIds?.includes(sessionId));
 }
 
-export function currentSessionDisplayName(language: "Greek" | "Latin", sources: readonly string[], customName?: string) {
+export function currentSessionDisplayName(language: StudySessionLanguage, sources: readonly string[], customName?: string) {
   const custom = customName?.trim();
   if (custom) return custom;
   const uniqueSources = [...new Set(sources.filter(Boolean))];
@@ -135,9 +136,9 @@ function avoidRecentlyPresentedCandidates(candidates: Candidate[], modeFor: (sou
   return filtered.length >= minimumPool ? filtered : candidates;
 }
 
-export function MultiSourceStudySession({ deck, sources, direction, resetKey, resumeSession, workspace, renderFront, renderBack, priorityPrompt, savedCardRefs, onToggleSavedCard, onDeselectCard, onRestoreCard, reviewMode, onReviewModeChange, reviewAdaptiveStrength, onReviewAdaptiveStrengthChange }: Props) {
+export function MultiSourceStudySession({ deck, sources, direction, resetKey, resumeSession, workspace, renderFront, renderBack, priorityPrompt, savedCardRefs, onToggleSavedCard, onDeselectCard, onRestoreCard, onOpenStats, reviewMode, onReviewModeChange, reviewAdaptiveStrength, onReviewAdaptiveStrengthChange }: Props) {
   const { user } = useAuth();
-  const sessionLanguage: "Greek" | "Latin" = deck.language === "greek" ? "Greek" : "Latin";
+  const sessionLanguage: StudySessionLanguage = deck.language === "greek" ? "Greek" : deck.language === "latin" ? "Latin" : "Philosophy";
   const [envelopes, setEnvelopes] = useState<Record<string, DeckProgressEnvelope>>({});
   const envelopesRef = useRef<Record<string, DeckProgressEnvelope>>({});
   const persistQueue = useRef<Promise<void>>(Promise.resolve());
@@ -174,7 +175,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
   const [session, setSession] = useState<SessionMeta>(() => workspace ?? resumeSession ?? makeBuiltinSession(sessionLanguage, "learner"));
   const [warmup, setWarmup] = useState<WarmupMeta | null>(null);
   const sessionChoiceInitialized = useRef(Boolean(resumeSession || workspace));
-  const checkpoint = useActiveStudyCheckpoint(deck.language === "greek" ? "greek" : "latin", user?.id ?? null, async () => {
+  const checkpoint = useActiveStudyCheckpoint(deck.language === "other" ? "philosophy" : deck.language, user?.id ?? null, async () => {
     await persistQueue.current;
     for (const deckId of [...failedDecksRef.current]) {
       const loaded = await loadProgressEnvelope(deckId, user);
@@ -282,7 +283,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
       const next = { ...envelopesRef.current };
       let changed = false;
       for (const deckId of sessionDeckIds) {
-        const local = loadLocalEnvelope(deckId);
+        const local = loadLocalEnvelope(deckId, user);
         if (!local) continue;
         const merged = mergeProgressEnvelopes(next[deckId] ?? null, local);
         if (!merged) continue;
@@ -294,7 +295,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
     window.addEventListener("storage", refreshSessionCatalog);
     window.addEventListener("focus", refreshSessionCatalog);
     return () => { window.removeEventListener("storage", refreshSessionCatalog); window.removeEventListener("focus", refreshSessionCatalog); };
-  }, [ready, sessionDeckIds]);
+  }, [ready, sessionDeckIds, user]);
 
   const confusableIndex = useMemo(() => buildConfusableIndex(
     sources.flatMap((source) => source.cards.map((card) => ({ key: candidateKey({ source, card }), card }))),
@@ -329,7 +330,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
     const state = modeFor(candidate.source);
     const base = priorityScore(candidate.card, state, { ignoreRecency: false });
     if (deck.language !== "greek" && deck.language !== "latin") return base;
-    const intrinsic = intrinsicCardDifficulty({ language: deck.language === "greek" ? "Greek" : "Latin", source: candidate.source.label.includes("vocabulary") ? "Dickinson Vocabulary" : candidate.source.label.includes("chart") ? "Henle Whole Charts" : candidate.source.label.includes("Grammar") || candidate.source.label.includes("form") ? "Henle Grammar Forms" : candidate.source.label, cards: candidate.source.deck.cards }, candidate.card);
+    const intrinsic = intrinsicCardDifficulty({ language: sessionLanguage, source: candidate.source.label.includes("vocabulary") ? "Dickinson Vocabulary" : candidate.source.label.includes("chart") ? "Henle Whole Charts" : candidate.source.label.includes("Grammar") || candidate.source.label.includes("form") ? "Henle Grammar Forms" : candidate.source.label, cards: candidate.source.deck.cards }, candidate.card);
     return base + intrinsic * 0.12;
   }
 
@@ -889,7 +890,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
         <StudyCardFaces revealed={revealed} showingAnswer={showingAnswer} backtracking={backtracking} onReveal={reveal} onFlip={toggleReviewFace} front={front} back={backFace} frontControls={frontControls} />
         <StudyRatingControls revealed={revealed} result={result} difficulty={difficulty} editing={Boolean(editingTransaction)} onReveal={reveal} onResult={setResult} onDifficulty={setDifficulty} onSave={saveNext} />
       </section>
-      <StudySidebar onResetVisit={resetCurrentVisit} resetVisitDisabled={Boolean(editingTransaction) || checkpoint.status === "conflict"} syncStatus={user ? <p className="initial-completion-note" role="status">Session: {checkpoint.status === "synced" ? "synced to account" : checkpoint.status === "saving" ? "saving…" : checkpoint.status === "conflict" ? "changed on another device — reload to resume" : "saved on this device; cloud retry when online"} {checkpoint.status === "conflict" && <button type="button" className="small-outline-button" onClick={() => window.location.reload()}>Resume account session</button>}</p> : null} copy={copy} direction={direction} stats={stats} sessionId={session.id} progressScope="visit" initialProgress={{ reviewed: sessionProgress.initialReviewed, total: sessionProgress.initialTotal, percent: sessionProgress.initialPercent, mastered: sessionProgress.initialMastered, masteryPercent: sessionProgress.initialMasteryPercent }} lockedSelectedCount={lockedSelectedCount} coverageRemaining={coverageRemaining} queuedCoverageKey={forcedNextKey} onQueueCoverage={queueCoverageCard} everWrongCards={everWrongCards} markedHardCards={markedHardCards} onFlashEverWrong={() => startMarkedFlash("Ever wrong")} onFlashMarkedHard={() => startMarkedFlash("Marked hard")} activeFlash={markedFlashRun?.label ?? null} priority={priority} priorityPrompt={priorityPrompt} cardCopy={(card) => { const source = sourceByCard.get(`${card.deckId}:${card.id}`); return directionalCopy(card, source?.direction ?? direction); }} />
+      <StudySidebar openStats={onOpenStats ? () => onOpenStats(session.id) : undefined} coverageLabel={deck.language === "other" ? "Cards left" : undefined} onResetVisit={resetCurrentVisit} resetVisitDisabled={Boolean(editingTransaction) || checkpoint.status === "conflict"} syncStatus={user ? <p className="initial-completion-note" role="status">Session: {checkpoint.status === "synced" ? "synced to account" : checkpoint.status === "saving" ? "saving…" : checkpoint.status === "conflict" ? "changed on another device — reload to resume" : "saved on this device; cloud retry when online"} {checkpoint.status === "conflict" && <button type="button" className="small-outline-button" onClick={() => window.location.reload()}>Resume account session</button>}</p> : null} copy={copy} direction={direction} stats={stats} sessionId={session.id} progressScope="visit" initialProgress={{ reviewed: sessionProgress.initialReviewed, total: sessionProgress.initialTotal, percent: sessionProgress.initialPercent, mastered: sessionProgress.initialMastered, masteryPercent: sessionProgress.initialMasteryPercent }} lockedSelectedCount={lockedSelectedCount} coverageRemaining={coverageRemaining} queuedCoverageKey={forcedNextKey} onQueueCoverage={queueCoverageCard} everWrongCards={everWrongCards} markedHardCards={markedHardCards} onFlashEverWrong={() => startMarkedFlash("Ever wrong")} onFlashMarkedHard={() => startMarkedFlash("Marked hard")} activeFlash={markedFlashRun?.label ?? null} priority={priority} priorityPrompt={priorityPrompt} cardCopy={(card) => { const source = sourceByCard.get(`${card.deckId}:${card.id}`); return directionalCopy(card, source?.direction ?? direction); }} />
     </div>
     {markedFlashComplete && markedFlashRun && <div className="wrong-bank-modal-backdrop" role="presentation">
       <section className="wrong-bank-modal" role="dialog" aria-modal="true" aria-labelledby="wrong-bank-complete-title">

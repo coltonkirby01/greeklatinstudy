@@ -186,3 +186,24 @@ describe("session management", () => {
     expect(collectManagedSessions({ "dickinson-latin-core": merged ?? null }).map((session) => session.id)).toEqual(["session-a"]);
   });
 });
+describe("private philosophy study", () => {
+  it("preserves existing reviews in a separate session catalog", () => {
+    const deckId = "personal-philosophy-v1";
+    const card: StudyCard = { id: "ph-test", deckId, front: "Question", back: "Answer" };
+    const envelope = createEnvelope(deckId, 1);
+    let mode = createModeState(deckId, "forward", 1, undefined, 1);
+    mode = recordReview(presentCard(mode, card, 10), card, {
+      id: "original-event", result: "wrong", difficulty: "hard", responseTimeMs: 1000, reviewedAt: 20,
+      sessionId: "older-philosophy", sessionStartedAt: 5,
+    });
+    envelope.modes.forward = mode;
+    const envelopes = { [deckId]: envelope, "dickinson-latin-core": envelopeWithTwoSessions() };
+    const sessions = managedSessionsForLanguage(envelopes, "Philosophy");
+    expect(sessions.filter(session => session.builtin).map(session => session.id)).toEqual([
+      "builtin-philosophy-learner", "builtin-philosophy-reviewer",
+    ]);
+    expect(sessions.find(session => session.id === "older-philosophy")?.reviewIds).toEqual(["original-event"]);
+    expect(managedSessionsForLanguage(envelopes, "Latin").some(session => session.id === "older-philosophy")).toBe(false);
+    expect(envelope.modes.forward.cards[card.id].history).toMatchObject([{id: "original-event", result: "wrong"}]);
+  });
+});

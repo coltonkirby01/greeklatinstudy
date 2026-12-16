@@ -112,7 +112,7 @@ function MarkedFlashTile({ title, count, cards, onFlash, active, unavailable }: 
   </details>;
 }
 
-export function StudySidebar({ copy, direction, stats, sessionId, initialProgress, progressScope = "session", lockedSelectedCount = 0, priority, priorityPrompt, cardCopy, coverageRemaining = [], queuedCoverageKey = null, onQueueCoverage, everWrongCards = [], markedHardCards = [], onFlashEverWrong, onFlashMarkedHard, activeFlash = null, onResetVisit, resetVisitDisabled = false, syncStatus, showCoverage = true, showStatsLink = true }: {
+export function StudySidebar({ copy, direction, stats, sessionId, initialProgress, progressScope = "session", lockedSelectedCount = 0, priority, priorityPrompt, cardCopy, coverageRemaining = [], queuedCoverageKey = null, onQueueCoverage, everWrongCards = [], markedHardCards = [], onFlashEverWrong, onFlashMarkedHard, activeFlash = null, onResetVisit, resetVisitDisabled = false, syncStatus, showCoverage = true, showStatsLink = true, openStats, coverageLabel = "Words/forms left" }: {
   copy: DirectionalCardCopy;
   direction: StudyDirection;
   stats: StudyStats;
@@ -136,6 +136,8 @@ export function StudySidebar({ copy, direction, stats, sessionId, initialProgres
   syncStatus?: ReactNode;
   showCoverage?: boolean;
   showStatsLink?: boolean;
+  openStats?: () => void;
+  coverageLabel?: string;
 }) {
   const { items: selectedCards, onChange: onSelectedCardChange } = useSelectedCardsPanel();
   const [selectedSnapshot, setSelectedSnapshot] = useState<typeof selectedCards>([]);
@@ -157,14 +159,16 @@ export function StudySidebar({ copy, direction, stats, sessionId, initialProgres
         <span className="initial-completion-note">{activePercent.toFixed(activePercent >= 99.95 ? 0 : 1)}% {progressNote}</span>
         {lockedSelectedCount > 0 && <span className="initial-completion-note">{lockedSelectedCount} selected card{lockedSelectedCount === 1 ? "" : "s"} awaiting a staged deck’s unlocking requirement. They count toward the selected total but cannot be reviewed yet.</span>}
         {showCoverage && !completionDone && <details className="coverage-details">
-          <summary><span>Words/forms left</span><strong>{coverageRemaining.length}</strong></summary>
+          <summary><span>{coverageLabel}</span><strong>{coverageRemaining.length}</strong></summary>
           <div className="coverage-list">
             {coverageRemaining.length ? coverageRemaining.map((item) => <button key={item.key} type="button" className="coverage-item" aria-pressed={queuedCoverageKey === item.key} onClick={() => onQueueCoverage?.(item.key)}>{item.label}</button>) : <span className="wrong-bank-empty">{lockedSelectedCount ? "No unlocked cards remain unreviewed. More selected cards become available when the staged deck unlocks." : "The current card is the last item awaiting initial coverage."}</span>}
           </div>
         </details>}
       </div>}
       <div className="stats-grid"><div className="stat-tile"><span>Reviews</span><strong>{stats.totalReviews}</strong></div><div className="stat-tile"><span>Reviewed</span><strong>{stats.reviewed}</strong></div><div className="stat-tile"><span>Accuracy</span><strong>{percent(stats.accuracy)}</strong></div><MarkedFlashTile title="Ever wrong" count={stats.everWrong} cards={everWrongCards} onFlash={onFlashEverWrong} active={activeFlash === "Ever wrong"} unavailable={activeFlash !== null} /><MarkedFlashTile title="Marked hard" count={stats.markedHard} cards={markedHardCards} onFlash={onFlashMarkedHard} active={activeFlash === "Marked hard"} unavailable={activeFlash !== null} /><div className="stat-tile"><span>Avg. time</span><strong>{formatResponseTime(stats.averageResponseTimeMs)}</strong></div><div className="stat-tile"><span>Right once</span><strong>{stats.mastered}</strong></div><div className="stat-tile"><span>Best streak</span><strong>{stats.bestStreak}</strong></div></div>
-      {showStatsLink && <Link className="small-outline-button session-stats-link" to={sessionId ? `/stats?session=${encodeURIComponent(sessionId)}` : "/stats"}>Stats</Link>}
+      {showStatsLink && (openStats
+        ? <button className="small-outline-button session-stats-link" type="button" onClick={openStats}>Stats</button>
+        : <Link className="small-outline-button session-stats-link" to={sessionId ? `/stats?session=${encodeURIComponent(sessionId)}` : "/stats"}>Stats</Link>)}
       <details className="priority-details">
         <summary><span>Highest-Priority Review</span><span className="priority-summary-tail"><strong>{priority.length}</strong></span></summary>
         <div className="priority-list">{priority.map(({ card, progress, score }) => { const itemCopy = cardCopy ? cardCopy(card, direction) : directionalCopy(card, direction); return <div className="priority-row" key={`${card.deckId}:${card.id}`}><span className="priority-meta">{card.rank ? `#${card.rank}` : card.category ?? "Card"}</span><span className="priority-prompt">{priorityPrompt ? priorityPrompt(card, itemCopy) : itemCopy.prompt}<small>{priorityReason(progress)}</small></span><span className="priority-score">{Math.max(0, Math.round(score))}</span></div>; })}</div>
