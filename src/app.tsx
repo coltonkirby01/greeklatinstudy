@@ -23,7 +23,7 @@ const StatsPage = lazy(async () => ({ default: (await loadStatsPage()).StatsPage
 const DynamicDeckPage = lazy(async () => ({ default: (await loadDynamicDeckPage()).DynamicDeckPage }));
 const AccountPage = lazy(async () => ({ default: (await loadAccountPage()).AccountPage }));
 const NotFoundPage = lazy(async () => ({ default: (await loadNotFoundPage()).NotFoundPage }));
-const PhilosophyPage = lazy(async () => ({ default: (await loadPhilosophyPage()).PhilosophyPage }));
+const PhilosophyPage = lazy(async () => ({ default: (await loadPhilosophyPage()).PrivatePhilosophyPage }));
 
 function RouteLoading() {
   return <main className="page-shell"><div className="study-loading panel-surface" role="status"><span className="loading-mark">Α</span><p>Opening your study materials…</p></div></main>;
