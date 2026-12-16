@@ -33,7 +33,7 @@ async function openEncryptedDeck(keyString: string) {
   const compressed = await crypto.subtle.decrypt({ name: "AES-GCM", iv: base64UrlBytes(encrypted.iv) }, key, base64UrlBytes(encrypted.ciphertext));
   const decompressed = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
   const plaintext = await new Response(decompressed).text();
-  const value = JSON.parse(plaintext) as { previousFronts?: unknown; previousCards?: unknown; previousRevisionCards?: unknown };
+  const value = JSON.parse(plaintext) as { previousFronts?: unknown; previousCards?: unknown; previousRevisionCards?: unknown; cardRevisionHistory?: unknown };
   const cards = parsePhilosophyExport(value);
   const previousFronts = new Map<string, string>();
   if (value.previousFronts && typeof value.previousFronts === "object" && !Array.isArray(value.previousFronts)) {
@@ -41,7 +41,8 @@ async function openEncryptedDeck(keyString: string) {
       if (typeof front === "string") previousFronts.set(id, front);
     }
   }
-  const previousCards = [value.previousCards, value.previousRevisionCards].flatMap((cards) =>
+  const history = Array.isArray(value.cardRevisionHistory) ? value.cardRevisionHistory : [];
+  const previousCards = [value.previousCards, value.previousRevisionCards, ...history].flatMap((cards) =>
     cards === undefined ? [] : parsePhilosophyExport({ version: 1, cards }),
   );
   return { cards, previousFronts, previousCards };

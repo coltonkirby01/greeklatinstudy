@@ -1,12 +1,12 @@
 /** Stable core selection derived from the 70-card Colton Guide review; no card text is published here. */
 export const CORE_PHILOSOPHY_CARD_IDS = new Set<string>([
   "ph-e929db70-d36b-51",
-  "ph-ce96eb71-3637-5d",
+  "ph-16934de1-4b9f-5f",
   "ph-7f993189-9602-55",
   "ph-644704e7-71f7-59",
   "ph-1214169d-cd42-5d",
-  "ph-a767fea7-1ccc-55",
-  "ph-7ab8b36c-77f4-5f",
+  "ph-0beef689-e8e4-59",
+  "ph-866d7962-fc7b-5a",
   "ph-7e6d14c1-89b9-56",
   "ph-25f6ac02-f5b4-5c",
   "ph-f0da40ec-812e-5f",
