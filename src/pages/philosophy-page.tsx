@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { StudySession } from "../features/study/study-session";
+import { SelectedCardsProvider } from "../features/study/selected-cards-context";
+import { StudyFilterMenu, FilterSection, FilterDisclosure, FilterCheckbox, FilterDirectionControl } from "../features/study/study-filter-menu";
 import type { DeckDefinition, StudyDirection } from "../features/study/types";
 import {
   mergePhilosophyCards, parsePhilosophyExport, PHILOSOPHY_CARDS_KEY,
@@ -14,6 +16,13 @@ import { philosophyStyles } from "./philosophy-page-styles";
 
 type Draft = { front: string; back: string; category: string; source: string; notes: string };
 const EMPTY: Draft = { front: "", back: "", category: "", source: "", notes: "" };
+const SELECTED_KEY = "greek-latin-study:philosophy-excluded-cards:v1";
+function loadExcludedCards(): Set<string> {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(SELECTED_KEY) ?? "[]");
+    return new Set(Array.isArray(stored) ? stored.filter((item): item is string => typeof item === "string") : []);
+  } catch { return new Set(); }
+}
 
 function loadInitialCards(): { cards: PhilosophyCard[]; error: string | null } {
   try {
@@ -35,7 +44,7 @@ export function PhilosophyPage() {
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("all");
+  const [excludedCardIds, setExcludedCardIds] = useState<Set<string>>(loadExcludedCards);
   const [direction, setDirection] = useState<StudyDirection>("forward");
   const [importing, setImporting] = useState(false);
 
@@ -64,9 +73,28 @@ export function PhilosophyPage() {
     }
   }, [cards, dirty]);
 
+  useEffect(() => { try { localStorage.setItem(SELECTED_KEY, JSON.stringify([...excludedCardIds])); } catch { /* Keep the current in-memory selection if storage is unavailable. */ } }, [excludedCardIds]);
+
   const coreCards = useMemo(() => cards.filter((card) => inPhilosophyCore(card.id)), [cards]);
   const activeCards = scope === "core" ? coreCards : cards;
-  const topics = useMemo(() => [...new Set(activeCards.map((card) => card.category).filter(Boolean))].sort(), [activeCards]);
+  const topicGroups = useMemo(() => {
+    const groups = new Map<string, PhilosophyCard[]>();
+    for (const card of activeCards) {
+      const key = card.category || "Uncategorized";
+      const items = groups.get(key) ?? [];
+      items.push(card);
+      groups.set(key, items);
+    }
+    return [...groups.entries()];
+  }, [activeCards]);
+  function selectCards(ids: readonly string[], checked: boolean) {
+    setExcludedCardIds((current) => {
+      const next = new Set(current);
+      for (const id of ids) checked ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
+
   const visibleList = useMemo(() => activeCards.filter((card) => {
     const text = [card.front, card.back, card.category, card.source, card.notes].join(" ").toLowerCase();
     return text.includes(query.toLowerCase());
@@ -87,7 +115,7 @@ export function PhilosophyPage() {
     cards: activeCards.map((card) => ({ ...card, deckId: PHILOSOPHY_DECK_ID })),
     supportsReverse: true,
   }), [activeCards]);
-  const selectedCards = useMemo(() => category === "all" ? deck.cards : deck.cards.filter((card) => card.category === category), [deck.cards, category]);
+  const selectedCards = useMemo(() => deck.cards.filter((card) => !excludedCardIds.has(card.id)), [deck.cards, excludedCardIds]);
 
   function saveCard(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -183,10 +211,10 @@ export function PhilosophyPage() {
       <button type="button" role="tab" aria-selected={view === "cards"} className={view === "cards" ? "is-active" : ""} onClick={() => setView("cards")}>Manage cards</button>
     </div>
     {cards.length > coreCards.length && <div className="philosophy-scope" role="group" aria-label="Deck size">
-      <button type="button" aria-pressed={scope === "core"} onClick={() => { setScope("core"); setCategory("all"); }}>Essential cards ({coreCards.length})</button>
-      <button type="button" aria-pressed={scope === "all"} onClick={() => { setScope("all"); setCategory("all"); }}>All cards ({cards.length})</button>
+      <button type="button" aria-pressed={scope === "core"} onClick={() => setScope("core")}>Essential cards ({coreCards.length})</button>
+      <button type="button" aria-pressed={scope === "all"} onClick={() => setScope("all")}>All cards ({cards.length})</button>
     </div>}
-    <p className="philosophy-storage-note">The complete private link opens this page; anyone who has it can access the deck. Card edits are saved in this browser, not automatically synced. Export a backup to retain your changes.</p>
+    {view === "cards" && <p className="philosophy-storage-note">The complete private link opens this page; anyone who has it can access the deck. Card edits are saved in this browser, not automatically synced. Export a backup to retain your changes.</p>}
     {storageError && <p className="philosophy-error" role="alert">{storageError}</p>}
     {notice && <p className="philosophy-notice" role="status">{notice}</p>}
 
@@ -221,10 +249,38 @@ export function PhilosophyPage() {
         </div> : <p className="philosophy-empty">{cards.length ? "No cards match this search." : "No cards yet. Add one above or import a deck."}</p>}
       </section>
     </div> : <section className="philosophy-study">
-      {deck.cards.length ? <>
-        <div className="philosophy-study-filters"><label>Study topic <select value={category} onChange={(event) => setCategory(event.target.value)}><option value="all">All topics ({deck.cards.length})</option>{topics.map((topic) => <option key={topic} value={topic}>{topic} ({deck.cards.filter((card) => card.category === topic).length})</option>)}</select></label><p>{selectedCards.length} cards selected</p></div>
-        {selectedCards.length ? <StudySession deck={deck} cards={selectedCards} studyKey={direction} direction={direction} onDirectionChange={setDirection} directionLabels={{ forward: "Question → Answer", reverse: "Answer → Question" }} cardMeta={(card) => card.source ?? ""} renderFront={(_card, copy) => <span className="study-prompt philosophy-copy">{copy.prompt}</span>} renderBack={(card, copy) => <div className="answer-block"><strong className="study-answer philosophy-copy">{copy.answer}</strong>{card.notes && <span className="answer-notes philosophy-copy">{card.notes}</span>}</div>} /> : <div className="panel-surface philosophy-empty">No cards in this topic.</div>}
-      </> : <div className="panel-surface philosophy-empty"><h2>Start with a card</h2><p>Add or import cards in Manage cards to begin studying.</p><button type="button" className="primary-button" onClick={() => setView("cards")}>Manage cards</button></div>}
+      <StudyFilterMenu summary={`${selectedCards.length} of ${activeCards.length} cards selected`}>
+        <FilterSection title="Study direction" description="Forward and Reverse retain separate review histories.">
+          <FilterDirectionControl direction={direction} onChange={setDirection} labels={{ forward: "Question → Answer", reverse: "Answer → Question" }} />
+        </FilterSection>
+        <FilterSection title="Quick select" description="Select or deselect the current essential/full study pool." onAll={() => selectCards(activeCards.map((card) => card.id), true)} onNone={() => selectCards(activeCards.map((card) => card.id), false)}>
+          <span className="philosophy-filter-tip">Use the author headings below to choose topics or individual cards without resetting review history.</span>
+        </FilterSection>
+        {topicGroups.map(([author, group]) => {
+          const selectedCount = group.filter((card) => !excludedCardIds.has(card.id)).length;
+          return <FilterDisclosure key={author} title={author} count={group.length} summary={`${selectedCount} of ${group.length} cards selected`}
+            checked={selectedCount === group.length} mixed={selectedCount > 0 && selectedCount < group.length}
+            onCheckedChange={(checked) => selectCards(group.map((card) => card.id), checked)}>
+            <FilterSection title={author} description="Choose individual cards.">
+              {group.map((card) => <FilterCheckbox key={card.id} label={card.front} checked={!excludedCardIds.has(card.id)} onChange={(checked) => selectCards([card.id], checked)} hint={card.source || undefined} />)}
+            </FilterSection>
+          </FilterDisclosure>;
+        })}
+      </StudyFilterMenu>
+      {selectedCards.length ? <SelectedCardsProvider items={selectedCards.map((card) => ({ key: `${deck.id}:${card.id}`, deckId: deck.id, cardId: card.id, label: `${card.category || "Philosophy"} · ${card.front}` }))}
+        onChange={(item, checked) => selectCards([item.cardId], checked)}>
+        <StudySession deck={deck} cards={selectedCards} studyKey={direction} direction={direction}
+          unifiedControls
+          directionLabels={{ forward: "Question → Answer", reverse: "Answer → Question" }}
+          cardMeta={(card) => card.source ?? ""}
+          renderFront={(_card, copy) => <span className="study-prompt philosophy-copy">{copy.prompt}</span>}
+          renderBack={(card, copy) => <div className="answer-block"><strong className="study-answer philosophy-copy">{copy.answer}</strong>{card.notes && <span className="answer-notes philosophy-copy">{card.notes}</span>}</div>}
+        />
+      </SelectedCardsProvider> : <section className="panel-surface philosophy-empty">
+        <h2>No cards currently selected</h2><p>Open Choose cards to select individual authors or restore the whole pool.</p>
+        <button type="button" className="primary-button" onClick={() => selectCards(activeCards.map((card) => card.id), true)}>Select all {activeCards.length} cards</button>
+      </section>}
+      {cards.length === 0 && <button type="button" className="small-outline-button" onClick={() => setView("cards")}>Add cards</button>}
     </section>}
   </main>;
 }
