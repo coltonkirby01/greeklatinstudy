@@ -8,6 +8,7 @@ import {
   loadHomePage,
   loadLatinPage,
   loadNotFoundPage,
+  loadPhilosophyPage,
   loadStatsPage,
   loadTranslationHelperPage,
   loadImmersiveReaderPage,
@@ -22,6 +23,7 @@ const StatsPage = lazy(async () => ({ default: (await loadStatsPage()).StatsPage
 const DynamicDeckPage = lazy(async () => ({ default: (await loadDynamicDeckPage()).DynamicDeckPage }));
 const AccountPage = lazy(async () => ({ default: (await loadAccountPage()).AccountPage }));
 const NotFoundPage = lazy(async () => ({ default: (await loadNotFoundPage()).NotFoundPage }));
+const PhilosophyPage = lazy(async () => ({ default: (await loadPhilosophyPage()).PhilosophyPage }));
 
 function RouteLoading() {
   return <main className="page-shell"><div className="study-loading panel-surface" role="status"><span className="loading-mark">Α</span><p>Opening your study materials…</p></div></main>;
@@ -31,6 +33,7 @@ export function App() {
   return (
     <Suspense fallback={<RouteLoading />}>
       <Routes>
+        <Route path="philosophy-room-3836bc028f080806cf485665" element={<PhilosophyPage />} />
         <Route element={<SiteLayout />}>
 <Route index element={<HomePage />} />
 <Route path="greek" element={<GreekPage />} />
