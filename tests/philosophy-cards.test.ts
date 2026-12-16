@@ -40,6 +40,17 @@ describe("private philosophy cards", () => {
     expect(refreshSeedQuestions(current, [latest], previous, [first])).toBe(current);
   });
 
+  it("recognizes earlier complete revisions without accepting a mix of versions", () => {
+    const prior = { ...first, front: "Aristotle’s idea of substance?", back: "The second answer." };
+    const latest = { ...first, front: "Aristotle on substance?", back: "The third answer." };
+    const legacy = new Map([[first.id, "Pre-attribution question"]]);
+    const versions = [first, prior];
+    expect(refreshSeedQuestions([first, second], [latest, second], legacy, versions)).toEqual([latest, second]);
+    expect(refreshSeedQuestions([prior], [latest], legacy, versions)).toEqual([latest]);
+    const mixed = [{ ...prior, back: first.back }];
+    expect(refreshSeedQuestions(mixed, [latest], legacy, versions)).toBe(mixed);
+  });
+
   it("rejects malformed or duplicate cards rather than silently losing data", () => {
     expect(() => parsePhilosophyExport({ version: 1, cards: [{ ...first }, { ...first }] })).toThrow("duplicate");
     expect(() => parsePhilosophyExport({ version: 1, cards: [{ id: "x", front: "Question" }] })).toThrow();

@@ -45,16 +45,24 @@ export function refreshSeedQuestions(
   previousCards: readonly PhilosophyCard[] = [],
 ): readonly PhilosophyCard[] {
   const latest = new Map(seedCards.map((card) => [card.id, card]));
-  const former = new Map(previousCards.map((card) => [card.id, card]));
+  const former = new Map<string, PhilosophyCard[]>();
+  for (const card of previousCards) {
+    const versions = former.get(card.id);
+    if (versions) versions.push(card);
+    else former.set(card.id, [card]);
+  }
   let changed = false;
   const refreshed = localCards.map((card) => {
     const next = latest.get(card.id);
     if (!next) return card;
-    const old = former.get(card.id);
-    if (old) {
-      // Keep a custom question and answer together, even if only one was edited.
-      const seedFront = card.front === old.front || card.front === previousFronts.get(card.id);
-      if (!seedFront || card.back !== old.back) return card;
+    const versions = former.get(card.id);
+    if (versions) {
+      // Match a single previously shipped question-answer pair, not a mix of revisions.
+      const old = versions.find((version, index) =>
+        card.back === version.back &&
+        (card.front === version.front || (index === 0 && card.front === previousFronts.get(card.id))),
+      );
+      if (!old) return card;
       const notes = card.notes === old.notes ? next.notes : card.notes;
       if (card.front === next.front && card.back === next.back && card.notes === notes) return card;
       changed = true;
