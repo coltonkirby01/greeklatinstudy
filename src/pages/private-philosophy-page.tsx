@@ -33,7 +33,7 @@ async function openEncryptedDeck(keyString: string) {
   const compressed = await crypto.subtle.decrypt({ name: "AES-GCM", iv: base64UrlBytes(encrypted.iv) }, key, base64UrlBytes(encrypted.ciphertext));
   const decompressed = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
   const plaintext = await new Response(decompressed).text();
-  const value = JSON.parse(plaintext) as { previousFronts?: unknown };
+  const value = JSON.parse(plaintext) as { previousFronts?: unknown; previousCards?: unknown };
   const cards = parsePhilosophyExport(value);
   const previousFronts = new Map<string, string>();
   if (value.previousFronts && typeof value.previousFronts === "object" && !Array.isArray(value.previousFronts)) {
@@ -41,7 +41,8 @@ async function openEncryptedDeck(keyString: string) {
       if (typeof front === "string") previousFronts.set(id, front);
     }
   }
-  return { cards, previousFronts };
+  const previousCards = value.previousCards === undefined ? [] : parsePhilosophyExport({ version: 1, cards: value.previousCards });
+  return { cards, previousFronts, previousCards };
 }
 
 export function PrivatePhilosophyPage() {
@@ -54,12 +55,12 @@ export function PrivatePhilosophyPage() {
       try {
         const key = new URLSearchParams(window.location.hash.slice(1)).get("key");
         if (!key) throw new Error("The complete private link is required to open this study room.");
-        const { cards: starterCards, previousFronts } = await openEncryptedDeck(key);
+        const { cards: starterCards, previousFronts, previousCards } = await openEncryptedDeck(key);
         if (!active) return;
         const saved = localStorage.getItem(PHILOSOPHY_CARDS_KEY);
         const localCards = saved ? parsePhilosophyExport(JSON.parse(saved) as unknown) : [];
         const firstLoad = localStorage.getItem(SEED_FLAG) !== "1";
-        const refreshed = refreshSeedQuestions(localCards, starterCards, previousFronts);
+        const refreshed = refreshSeedQuestions(localCards, starterCards, previousFronts, previousCards);
         if (firstLoad || refreshed !== localCards) {
           const cards = firstLoad ? mergePhilosophyCards(starterCards, refreshed) : refreshed;
           localStorage.setItem(PHILOSOPHY_CARDS_KEY, serializePhilosophyCards(cards));

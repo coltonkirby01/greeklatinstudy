@@ -26,6 +26,20 @@ describe("private philosophy cards", () => {
     expect(refreshSeedQuestions(edited, [revised, another], previous)).toBe(edited);
   });
 
+  it("refreshes intact question-answer pairs across both seed revisions without restoring deleted cards", () => {
+    const latest = { ...first, front: "How does Aristotle classify substance?", back: "A revised answer.", notes: "New source note" };
+    const ancient = { ...first, front: "A pre-author-tag question", notes: "My notes" };
+    const previous = new Map([[first.id, ancient.front]]);
+    expect(refreshSeedQuestions([first], [latest, second], previous, [first, second])).toEqual([latest]);
+    expect(refreshSeedQuestions([ancient], [latest], previous, [first])).toEqual([{ ...latest, notes: "My notes" }]);
+    const editedFront = [{ ...first, front: "My question" }];
+    const editedBack = [{ ...first, back: "My answer" }];
+    expect(refreshSeedQuestions(editedFront, [latest], previous, [first])).toBe(editedFront);
+    expect(refreshSeedQuestions(editedBack, [latest], previous, [first])).toBe(editedBack);
+    const current = [latest];
+    expect(refreshSeedQuestions(current, [latest], previous, [first])).toBe(current);
+  });
+
   it("rejects malformed or duplicate cards rather than silently losing data", () => {
     expect(() => parsePhilosophyExport({ version: 1, cards: [{ ...first }, { ...first }] })).toThrow("duplicate");
     expect(() => parsePhilosophyExport({ version: 1, cards: [{ id: "x", front: "Question" }] })).toThrow();

@@ -37,19 +37,32 @@ export function mergePhilosophyCards(existing: readonly PhilosophyCard[], additi
   return [...byId.values()];
 }
 
-// Match the old seed question exactly; don't overwrite edited questions or restore removed cards.
+// Refresh only recognizable seed content, never resurrect deleted cards or touch review IDs.
 export function refreshSeedQuestions(
   localCards: readonly PhilosophyCard[],
   seedCards: readonly PhilosophyCard[],
   previousFronts: ReadonlyMap<string, string>,
+  previousCards: readonly PhilosophyCard[] = [],
 ): readonly PhilosophyCard[] {
-  const revisedFronts = new Map(seedCards.map(({ id, front }) => [id, front]));
+  const latest = new Map(seedCards.map((card) => [card.id, card]));
+  const former = new Map(previousCards.map((card) => [card.id, card]));
   let changed = false;
   const refreshed = localCards.map((card) => {
-    const front = revisedFronts.get(card.id);
-    if (!front || front === card.front || previousFronts.get(card.id) !== card.front) return card;
+    const next = latest.get(card.id);
+    if (!next) return card;
+    const old = former.get(card.id);
+    if (old) {
+      // Keep a custom question and answer together, even if only one was edited.
+      const seedFront = card.front === old.front || card.front === previousFronts.get(card.id);
+      if (!seedFront || card.back !== old.back) return card;
+      const notes = card.notes === old.notes ? next.notes : card.notes;
+      if (card.front === next.front && card.back === next.back && card.notes === notes) return card;
+      changed = true;
+      return { ...card, front: next.front, back: next.back, notes };
+    }
+    if (next.front === card.front || previousFronts.get(card.id) !== card.front) return card;
     changed = true;
-    return { ...card, front };
+    return { ...card, front: next.front };
   });
   return changed ? refreshed : localCards;
 }
