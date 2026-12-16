@@ -7,7 +7,7 @@ export const loadStatsPage = () => import("./pages/stats-page");
 export const loadDynamicDeckPage = () => import("./pages/dynamic-deck-page");
 export const loadAccountPage = () => import("./pages/account-page");
 export const loadNotFoundPage = () => import("./pages/not-found-page");
-export const loadPhilosophyPage = () => import("./pages/philosophy-page");
+export const loadPhilosophyPage = () => import("./pages/private-philosophy-page");
 
 const routeLoaders: Record<string, () => Promise<unknown>> = {
   "/": loadHomePage,
