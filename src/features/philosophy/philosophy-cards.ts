@@ -36,3 +36,20 @@ export function mergePhilosophyCards(existing: readonly PhilosophyCard[], additi
   for (const card of additions) byId.set(card.id, card);
   return [...byId.values()];
 }
+
+// Match the old seed question exactly; don't overwrite edited questions or restore removed cards.
+export function refreshSeedQuestions(
+  localCards: readonly PhilosophyCard[],
+  seedCards: readonly PhilosophyCard[],
+  previousFronts: ReadonlyMap<string, string>,
+): readonly PhilosophyCard[] {
+  const revisedFronts = new Map(seedCards.map(({ id, front }) => [id, front]));
+  let changed = false;
+  const refreshed = localCards.map((card) => {
+    const front = revisedFronts.get(card.id);
+    if (!front || front === card.front || previousFronts.get(card.id) !== card.front) return card;
+    changed = true;
+    return { ...card, front };
+  });
+  return changed ? refreshed : localCards;
+}
