@@ -235,7 +235,7 @@ export function StudySession({ deck, cards = deck.cards, studyKey, direction, on
           {unifiedControls ? <>
             <div className="toolbar-timer" aria-label={`Front-card response time ${timeText}`}>
               <span className="toolbar-timer-value">{(capturedTimeMs ?? timer.elapsedMs) / 1000 >= 0 ? ((capturedTimeMs ?? timer.elapsedMs) / 1000).toFixed(2) : "0.00"}</span>
-              <button type="button" className="toolbar-timer-toggle" data-study-control="timer" onClick={() => setStartGateOpen((paused) => !paused)} disabled={revealed || Boolean(editingTransaction)} aria-label={startGateOpen ? "Play timer" : "Pause timer"} title={startGateOpen ? "Play timer" : "Pause timer"}>{startGateOpen ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}</button>
+              <button type="button" className="toolbar-timer-toggle" data-study-control="timer" onClick={() => setStartGateOpen(!startGateOpen)} disabled={revealed || Boolean(editingTransaction)} aria-label={startGateOpen ? "Play timer" : "Pause timer"} title={startGateOpen ? "Play timer" : "Pause timer"}>{startGateOpen ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}</button>
             </div>
             <label className="compact-select-label"><span className="sr-only">Card order</span><select data-study-control="card-order" value={selectionMode} onChange={(event) => changeOrder(event.target.value as SelectionMode)}><option value="adaptive">Adaptive</option><option value="sequential">Sequential</option><option value="shuffle">Shuffle</option></select></label>
             <button type="button" className="small-outline-button" onClick={startNewSession} disabled={Boolean(editingTransaction)}>New study session</button>
