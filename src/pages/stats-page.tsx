@@ -6,14 +6,14 @@ import { useAuth } from "../features/auth/auth-context";
 import { blankCardProgress, createModeState, directionalCopy, formatResponseTime, studyStats } from "../features/study/engine";
 import { loadProgressEnvelope, saveProgressEnvelope } from "../features/study/progress-repository";
 import { intrinsicCardDifficulty, scoredSession, userProficiencyScore } from "../features/study/scoring";
-import { builtinManagedSessions, builtinSessionNameFromId, deleteReviewsFromStatsInEnvelope, deleteSessionFromEnvelope, renameReviewsInEnvelope, renameSessionInEnvelope, sessionCustomNameFromReviews, type StudySessionLanguage } from "../features/study/session-management";
+import { builtinManagedSessions, builtinSessionNameFromId, deleteReviewsFromStatsInEnvelope, deleteSessionFromEnvelope, renameReviewsInEnvelope, renameSessionInEnvelope, sessionCustomNameFromReviews, deckLanguage, type StudySessionLanguage } from "../features/study/session-management";
 import type { CardProgress, DeckDefinition, DeckProgressEnvelope, ReviewRecord, StudyActivityKind, StudyCard, StudyDirection, StudyModeState } from "../features/study/types";
 import { useAsync } from "../hooks/use-async";
 import "./stats-page.css";
 
 type Language = StudySessionLanguage;
 const LANGUAGES = ["Greek", "Latin"] as const;
-const PHILOSOPHY = ["Philosophy"] as const;
+
 type StatsSource = {
   language: Language;
   source: string;
@@ -285,7 +285,8 @@ export function PhilosophyStats(props: PrivateStatsProps) {
 export function StatsPage({privateDeck, privateSessionId, onPrivateStudy}: {privateDeck?: DeckDefinition; privateSessionId?: string | null; onPrivateStudy?: PrivateStatsProps["onStudy"]} = {}) {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
-  const languages = privateDeck ? PHILOSOPHY : LANGUAGES;
+  const privateLanguage = privateDeck ? deckLanguage(privateDeck.id) : undefined;
+  const languages = privateLanguage ? [privateLanguage] : LANGUAGES;
   const Shell = privateDeck ? "section" : "main";
   const requestedSessionId = privateDeck ? privateSessionId : searchParams.get("session");
   const [selectedSessions, setSelectedSessions] = useState<Set<string> | null>(() => requestedSessionId ? new Set([requestedSessionId]) : null);
@@ -298,7 +299,7 @@ export function StatsPage({privateDeck, privateSessionId, onPrivateStudy}: {priv
   const { value, error, loading } = useAsync(async () => {
     const sources: StatsSource[] = privateDeck
       ? (["forward", "reverse"] as const).map(direction => ({
-        language: "Philosophy", source: privateDeck.title, direction, studyKey: direction,
+        language: privateLanguage!, source: privateDeck.title, direction, studyKey: direction,
         mode: direction === "forward" ? "Question → Answer" : "Answer → Question",
         deck: privateDeck, cards: privateDeck.cards,
       }))
@@ -416,14 +417,14 @@ function renderSessionChoice(session: SessionSummary) {
 
 return <Shell className="page-shell stats-page">
     <header className="stats-hero">
-      <div><h1>{privateDeck ? "Philosophy Study Stats" : "Study Stats"}</h1><p>Use the session filter to compare one session, several sessions together, or your complete {privateDeck ? "philosophy" : "Greek and Latin"} history.</p></div>
+      <div><h1>{privateDeck ? `${privateDeck.title} Study Stats` : "Study Stats"}</h1><p>Use the session filter to compare one session, several sessions together, or your complete {privateDeck ? privateDeck.title : "Greek and Latin"} history.</p></div>
       <div className="stats-sync-note">{user ? <Cloud aria-hidden="true" /> : <Laptop aria-hidden="true" />}<span>{user ? "Showing your synced account progress" : "Showing guest progress saved on this device"}</span></div>
     </header>
     {(error || actionError) && <div className="inline-alert">{actionError || error}</div>}
 
     <section className="panel-surface stats-session-filter">
       <div className="stats-section-heading"><div><p className="eyebrow">Stats scope</p><h2>Choose sessions</h2><p>{filterLabel}. Every score, card analysis, trend, and review list below follows this selection.</p></div><div className="stats-filter-actions"><button className="small-outline-button" type="button" onClick={() => setSelectedSessions(null)}>All</button><button className="small-outline-button" type="button" onClick={() => setSelectedSessions(new Set())}>Clear</button></div></div>
-      {value.sessions.length ? <div className="stats-session-columns">{languages.map((language) => <section className="stats-session-column" key={language} aria-labelledby={`stats-${language.toLowerCase()}-sessions`}><h3 id={`stats-${language.toLowerCase()}-sessions`}>{language}</h3><div className="stats-session-picker">{sortedSessions.filter((session) => session.language === language).map(renderSessionChoice)}</div></section>)}</div> : <p className="stats-empty">Complete reviews to create sessions.</p>}
+      {value.sessions.length ? <div className="stats-session-columns">{languages.map((language) => <section className="stats-session-column" key={language} aria-labelledby={`stats-${language.toLowerCase().replaceAll(" ", "-")}-sessions`}><h3 id={`stats-${language.toLowerCase().replaceAll(" ", "-")}-sessions`}>{language}</h3><div className="stats-session-picker">{sortedSessions.filter((session) => session.language === language).map(renderSessionChoice)}</div></section>)}</div> : <p className="stats-empty">Complete reviews to create sessions.</p>}
     </section>
 
     <section className="panel-surface stats-score-banner">
@@ -436,13 +437,13 @@ return <Shell className="page-shell stats-page">
       <TrendChart title="Recall time by week" subtitle="Average active front-side time" points={trends.time} format={(value) => `${value.toFixed(value < 10 ? 2 : 1)} s`} lowerIsBetter />
     </section>
 
-    {privateDeck ? <LanguageStats language="Philosophy" rows={scopedRows} cards={scopedCards} sessions={scopedSessions} href="" onStudy={onPrivateStudy} sessionName={sessionName} /> : <>
+    {privateDeck ? <LanguageStats language={privateLanguage!} rows={scopedRows} cards={scopedCards} sessions={scopedSessions} href="" onStudy={onPrivateStudy} sessionName={sessionName} /> : <>
     <LanguageStats language="Greek" rows={greekRows} cards={greekCards} sessions={greekSessions} href="/greek" sessionName={sessionName} />
     <LanguageStats language="Latin" rows={latinRows} cards={latinCards} sessions={latinSessions} href="/latin" sessionName={sessionName} />
     </>}
 
     <section className="panel-surface stats-recent-section">
-      <div className="stats-section-heading"><div><p className="eyebrow">{privateDeck ? "Philosophy review history" : "Combined review history"}</p><h2>Recent reviews</h2><p>{privateDeck ? "Your most recent philosophy reviews in this scope." : "This is a separate cross-language activity feed combining Greek and Latin reviews."}</p></div><Clock3 aria-hidden="true" /></div>
+      <div className="stats-section-heading"><div><p className="eyebrow">{privateDeck ? `${privateDeck.title} review history` : "Combined review history"}</p><h2>Recent reviews</h2><p>{privateDeck ? `Your most recent ${privateDeck.title} reviews in this scope.` : "This is a separate cross-language activity feed combining Greek and Latin reviews."}</p></div><Clock3 aria-hidden="true" /></div>
       {scopedEvents.length ? <div className="stats-recent-list">{scopedEvents.slice(0, 12).map((review, index) => <div className="stats-recent-row" key={`${review.reviewedAt}:${review.source}:${index}`}><div><strong>{review.prompt}</strong><span>{review.language} · {review.source} · {review.mode} · difficulty {difficultyLabel(review.intrinsicDifficulty)} · {dateTime(review.reviewedAt)}{review.activityKind === "warmup" ? " · warm-up" : ""}</span></div><div className="stats-review-result"><span className={review.result === "right" ? "is-right" : "is-wrong"}>{review.result}</span><span>{review.difficulty}</span><span>{formatResponseTime(review.responseTimeMs)}</span></div></div>)}</div> : <p className="stats-empty">No reviews match the selected sessions.</p>}
     </section>
   </Shell>;
@@ -468,7 +469,7 @@ function LanguageStats({ language, rows, cards, sessions, href, sessionName, onS
 
     <div className="stats-analysis-grid">
       <RankedCards title="Hardest for you" subtitle="Wrong answers, hard ratings, and slow recall" cards={hardest} metric={(card) => `${percent(card.accuracy)} · ${formatResponseTime(card.averageTimeMs)}`} />
-      <RankedCards title="Highest difficulty mastered" subtitle={language === "Philosophy" ? "Intrinsic card difficulty" : "Intrinsic difficulty from lesson, rank, and grammar progression"} cards={difficultMastered} metric={(card) => difficultyLabel(card.intrinsicDifficulty)} />
+      <RankedCards title="Highest difficulty mastered" subtitle={(language === "Philosophy" || language === "Russian Literature") ? "Intrinsic card difficulty" : "Intrinsic difficulty from lesson, rank, and grammar progression"} cards={difficultMastered} metric={(card) => difficultyLabel(card.intrinsicDifficulty)} />
       <RankedCards title="Most improved" subtitle="Compares early vs. recent accuracy, speed, and ratings" cards={improved} metric={(card) => `+${Math.round(card.improvement ?? 0)} improvement`} icon={<TrendingUp aria-hidden="true" />} />
       <RankedCards title="Slowest recall" subtitle="Highest average active front-side time" cards={slowest} metric={(card) => `${formatResponseTime(card.averageTimeMs)} avg.`} />
       <RankedCards title="Most reviewed" subtitle="Cards receiving the most repetitions" cards={mostReviewed} metric={(card) => `${card.progress.reviews} reviews`} />
