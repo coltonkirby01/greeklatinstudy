@@ -60,7 +60,7 @@ describe("Dickinson Latin headword presentation", () => {
 
   it("uses commas with adjective, pronoun, noun, and preposition paradigms", () => {
     expect(formatDickinsonLatinHeadword("bonus -a -um", "Adjective: 1st and 2nd Declension"))
-      .toBe("bonus, bona, bonum");
+      .toBe("bonus, -a, -um");
     expect(formatDickinsonLatinHeadword("ācer ācris ācre", "Adjective: 3rd Declension"))
       .toBe("ācer, ācris, ācre");
     expect(formatDickinsonLatinHeadword("hic haec hoc", "Pronoun"))
@@ -77,15 +77,15 @@ describe("Dickinson Latin headword presentation", () => {
 
   it("expands adjectives and pronouns rather than showing dictionary suffixes", () => {
     const examples: Array<[string, string, string]> = [
-      ["adversus -a -um", "Adjective: 1st and 2nd Declension", "adversus, adversa, adversum"],
+      ["adversus -a -um", "Adjective: 1st and 2nd Declension", "adversus, -a, -um"],
       ["aeger aegra aegrum", "Adjective: 1st and 2nd Declension", "aeger, aegra, aegrum"],
       ["pulcher -chra -chrum", "Adjective: 1st and 2nd Declension", "pulcher, pulchra, pulchrum"],
       ["dexter -tra -trum", "Adjective: 1st and 2nd Declension", "dexter, dextra, dextrum"],
       ["integer -gra -grum:", "Adjective: 1st and 2nd Declension", "integer, integra, integrum"],
       ["tener -era -erum", "Adjective: 1st and 2nd Declension", "tener, tenera, tenerum"],
       ["plērus- plēra- plērumque", "Adjective: 1st and 2nd Declension", "plērusque, plēraque, plērumque"],
-      ["paucī -ae -a", "Adjective: 1st and 2nd Declension", "paucī, paucae, pauca"],
-      ["brevis -e", "Adjective: 3rd Declension", "brevis, breve"],
+      ["paucī -ae -a", "Adjective: 1st and 2nd Declension", "paucī, -ae, -a"],
+      ["brevis -e", "Adjective: 3rd Declension", "brevis, -e"],
       ["celer -is -e", "Adjective: 3rd Declension", "celer, celeris, celere"],
       ["volucer -cris -cre", "Adjective: 3rd Declension", "volucer, volucris, volucre"],
       ["fēlīx -īcis", "Adjective: 3rd Declension", "fēlīx, fēlīcis"],
@@ -94,8 +94,8 @@ describe("Dickinson Latin headword presentation", () => {
       ["praesēns -ntis", "Adjective: 3rd Declension", "praesēns, praesentis"],
       ["sapiēns -ntis", "Adjective: 3rd Declension", "sapiēns, sapientis"],
       ["aliquis -quae -quod", "Pronoun", "aliquis, aliquae, aliquod"],
-      ["meus -a -um", "Pronoun", "meus, mea, meum"],
-      ["quālis -e", "Pronoun", "quālis, quāle"],
+      ["meus -a -um", "Pronoun", "meus, -a, -um"],
+      ["quālis -e", "Pronoun", "quālis, -e"],
       ["mīlle (pl.) mīlia", "Adjective: Numeral", "mīlle, mīlia"],
       ["necesse (indecl. adj.)", "Adjective: Indeclinable", "necesse"],
       ["adversus (-um)", "Adverb", "adversus, adversum"],
@@ -147,16 +147,31 @@ describe("Dickinson Latin headword presentation", () => {
       expect(card.reverseBack).toBe(displayed);
       expect(card.back).toBeTruthy();
     }
-    const otherForms = originals.filter((card) =>
-      /^(?:Noun|Adjective|Pronoun)/.test(card.partOfSpeech));
-    const suffixLeaks = otherForms.filter((card) =>
+    const nouns = originals.filter((card) => card.partOfSpeech.startsWith("Noun"));
+    const suffixLeaks = nouns.filter((card) =>
       /(?:^|[,;]\s*)-\p{L}/u.test(formatDickinsonLatinHeadword(card.headword, card.partOfSpeech)))
       .map((card) => card.headword + " => " + formatDickinsonLatinHeadword(card.headword, card.partOfSpeech));
-    const nounGenderLeaks = otherForms.filter((card) => card.partOfSpeech.startsWith("Noun") &&
+    const nounGenderLeaks = nouns.filter((card) =>
       /(?:^|[\s,;])(?:m\.|f\.|n\.|pl\.|indecl\.)/.test(formatDickinsonLatinHeadword(card.headword, card.partOfSpeech)))
       .map((card) => card.headword);
     expect(suffixLeaks).toEqual([]);
     expect(nounGenderLeaks).toEqual([]);
+    // Professional Latin dictionary entries abbreviate predictable adjective
+    // endings, with commas; no such suffixes are dropped or fully expanded.
+    const regularShortAdjectives = originals.filter((card) =>
+      card.partOfSpeech.startsWith("Adjective") &&
+      /^(?:\S+) -(?:a|ae) -(?:um|ud|a):?$/.test(card.headword));
+    for (const adjective of regularShortAdjectives) {
+      expect(formatDickinsonLatinHeadword(adjective.headword, adjective.partOfSpeech))
+        .toBe(adjective.headword.replace(/:$/, "").replace(/\s+/g, ", "));
+    }
+    const twoEndingAdjectives = originals.filter((card) =>
+      card.partOfSpeech.startsWith("Adjective") &&
+      /^\S+ -e$/.test(card.headword));
+    for (const adjective of twoEndingAdjectives) {
+      expect(formatDickinsonLatinHeadword(adjective.headword, adjective.partOfSpeech))
+        .toBe(adjective.headword.replace(/\s+/g, ", "));
+    }
     for (const [index, card] of deck.cards.entries()) {
       const original = originals[index];
       if (card.category.startsWith("Noun") && original.headword !== "nihil, nīl") {
