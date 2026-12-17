@@ -11,18 +11,19 @@ import { loadLatinPassiveIndicativeParadigmsDeck } from "../data/latin-passive-i
 import { loadLatinPassiveSubjunctiveParadigmsDeck } from "../data/latin-passive-subjunctive-paradigms";
 import { loadLatinParticiplesDeck } from "../data/latin-participles";
 import { useAuth } from "../features/auth/auth-context";
+import { DickinsonRankSelection } from "../features/latin/dickinson-rank-selection";
 import { LatinParadigmTable } from "../features/latin/latin-paradigm-table";
 import { MedievalLatinAudio } from "../features/latin/medieval-latin-audio";
 import { TranslationVocabDeckFilter, useTranslationVocabStudy } from "../features/translation/translation-vocab-study";
 import { useCardExclusions } from "../features/study/card-exclusions";
 import { loadLatinFilterPreferences, saveLatinFilterPreferences, type LatinMaterial } from "../features/study/filter-preferences";
 import { loadLocalStudyReviewSetup, normalizeStudyReviewSetup, restoreCardExclusions, saveLocalStudyReviewSetup, useSyncedStudySettings, validStringList } from "../features/study/synced-study-settings";
-import { groupDickinsonCardsByFrequencyRank, matchesVocabularyCard, vocabularyFamily, type OptionalSelection } from "../features/study/latin-study-filters";
+import { matchesVocabularyCard, vocabularyFamily, type OptionalSelection } from "../features/study/latin-study-filters";
 import { MultiSourceStudySession, type StudySourceDefinition } from "../features/study/multi-source-study-session";
 import { loadIncludeSavedCards, saveIncludeSavedCards, savedCardRef, useSavedCards } from "../features/study/saved-cards";
 import { SavedCardsFilter, savedCardCategory, type SavedCardFilterItem } from "../features/study/saved-cards-filter";
 import { SelectedCardsProvider, type SelectedCardPanelItem } from "../features/study/selected-cards-context";
-import { ExactCardGroup, FilterCheckbox, FilterDirectionControl, FilterDisclosure, FilterSection, StudyFilterMenu } from "../features/study/study-filter-menu";
+import { FilterCheckbox, FilterDirectionControl, FilterDisclosure, FilterSection, StudyFilterMenu } from "../features/study/study-filter-menu";
 import type { DeckDefinition, SelectionMode, StudyCard, StudyDirection } from "../features/study/types";
 import { useAsync } from "../hooks/use-async";
 
@@ -505,10 +506,6 @@ function LatinWorkspacePage({workspace, storage, controls}: {workspace:StudyWork
     return groups;
   }, [vocabularyDeck]);
 
-  const dickinsonFrequencyGroups = useMemo(
-    () => vocabularyDeck ? groupDickinsonCardsByFrequencyRank(vocabularyDeck.cards) : [],
-    [vocabularyDeck],
-  );
   const allVocabularyParts = useMemo(() => [...vocabularyGroups.values()].flat().map((item) => item.value), [vocabularyGroups]);
   const vocabularyActive = materials.has("vocabulary");
   const vocabularyState = selectionState(vocabularyParts, allVocabularyParts, vocabularyActive);
@@ -890,83 +887,38 @@ function LatinWorkspacePage({workspace, storage, controls}: {workspace:StudyWork
           }}
         >
           {vocabularyDeck && <>
-            <FilterSection title="Vocabulary categories" description="Select an entire category, or expand it through its subtypes to individual vocabulary cards.">
+            <FilterSection title="Vocabulary categories" description="Choose a part of speech, then a frequency range or a more specific type.">
               {[...vocabularyGroups.entries()].map(([family, items]) => {
-                const values = items.map((item) => item.value);
-                const familyCards = vocabularyDeck.cards.filter((card) => values.includes(vocabularyPart(card)));
-                const familySelectedCount = familyCards.filter((card) => vocabularyActive && selected(vocabularyParts, vocabularyPart(card)) && !excludedCards.isExcluded(vocabularyDeck.id, card.id)).length;
-                const state = { checked: Boolean(familyCards.length && familySelectedCount === familyCards.length), mixed: familySelectedCount > 0 && familySelectedCount < familyCards.length, selectedCount: familySelectedCount };
-                const count = items.reduce((sum, item) => sum + item.count, 0);
+                const values = items.map(item => item.value);
+                const familyCards = vocabularyDeck.cards.filter(card => values.includes(vocabularyPart(card)));
+                const familySelectedCount = familyCards.filter(isDickinsonCardSelected).length;
                 if (items.length === 1) {
-                  const item = items[0];
-                  return <ExactCardGroup key={family} title={family} cards={familyCards} isSelected={isDickinsonCardSelected} onCardChange={(card,checked)=>changeDickinsonCards([card],checked)} onCardsChange={changeDickinsonCards} onGroupChange={checked=>changeVocabulary([item.value],checked)} chunkSize={25} labelForCard={card=>`#${card.rank} · ${card.front}`}/>;
+                  return <DickinsonRankSelection key={family} title={family} scopeLabel={family} cards={familyCards}
+                    isSelected={isDickinsonCardSelected} onCardsChange={changeDickinsonCards}
+                    onGroupChange={checked => changeVocabulary(values, checked)} />;
                 }
-                return (
-                  <FilterDisclosure
-                    key={family}
-                    title={family}
-                    count={count}
-                    summary={`${state.selectedCount} of ${familyCards.length} cards selected`}
-                    checked={state.checked}
-                    mixed={state.mixed}
-                    onCheckedChange={(checked) => {
-                      if (!vocabularyActive && checked) {
-                        activateVocabularyOnly(values);
-                        return;
-                      }
-                      changeVocabulary(values, checked);
-                    }}
-                    nested
-                  >
-                    <FilterSection title={family} description={`Choose all ${family.toLowerCase()} vocabulary or only specific types.`}>
-                      {items.map((item) => {
-                        const itemCards = vocabularyDeck.cards.filter((card) => vocabularyPart(card) === item.value);
-                        return <ExactCardGroup key={item.value} title={item.value.includes(":") ? item.value.split(":").slice(1).join(":").trim() : item.value} cards={itemCards} isSelected={isDickinsonCardSelected} onCardChange={(card,checked)=>changeDickinsonCards([card],checked)} onCardsChange={changeDickinsonCards} onGroupChange={checked=>changeVocabulary([item.value],checked)} chunkSize={25} labelForCard={card=>`#${card.rank} · ${card.front}`}/>;
-                      })}
-                    </FilterSection>
-                  </FilterDisclosure>
-                );
+                return <FilterDisclosure key={family} title={family} count={familyCards.length}
+                  summary={`${familySelectedCount} of ${familyCards.length} cards selected`}
+                  checked={familySelectedCount === familyCards.length}
+                  mixed={familySelectedCount > 0 && familySelectedCount < familyCards.length} nested
+                  onCheckedChange={checked => changeVocabulary(values, checked)}>
+                  <DickinsonRankSelection title="By frequency rank" scopeLabel={family} cards={familyCards}
+                    isSelected={isDickinsonCardSelected} onCardsChange={changeDickinsonCards} />
+                  <FilterSection title="By type">
+                    {items.map(item => {
+                      const type = item.value.includes(":") ? item.value.split(":").slice(1).join(":").trim() : item.value;
+                      return <DickinsonRankSelection key={item.value} title={type} scopeLabel={item.value}
+                        cards={familyCards.filter(card => vocabularyPart(card) === item.value)}
+                        isSelected={isDickinsonCardSelected} onCardsChange={changeDickinsonCards}
+                        onGroupChange={checked => changeVocabulary([item.value], checked)} />;
+                    })}
+                  </FilterSection>
+                </FilterDisclosure>;
               })}
             </FilterSection>
 
-            <FilterDisclosure title="By frequency rank" summary={`${exactVocabularyState.selectedCount} of ${vocabularyDeck.cards.length} selected`} count={vocabularyDeck.cards.length} nested checked={exactVocabularyState.checked} mixed={exactVocabularyState.mixed} onCheckedChange={(checked) => changeDickinsonCards(vocabularyDeck.cards, checked)}>
-              {dickinsonFrequencyGroups.map((band) => {
-                const selectedCount = band.cards.filter(isDickinsonCardSelected).length;
-                return <FilterDisclosure
-                  key={band.start}
-                  title={`Ranks ${band.start}–${band.end}`}
-                  summary={`${selectedCount} of ${band.cards.length} selected`}
-                  count={band.cards.length}
-                  nested
-                  checked={selectedCount === band.cards.length}
-                  mixed={selectedCount > 0 && selectedCount < band.cards.length}
-                  onCheckedChange={(checked) => changeDickinsonCards(band.cards, checked)}
-                >
-                  {groupDickinsonCardsByFrequencyRank(band.cards, 10).map((ten) => {
-                    const tenSelectedCount = ten.cards.filter(isDickinsonCardSelected).length;
-                    return <FilterDisclosure
-                      key={ten.start}
-                      title={`${ten.start}–${ten.end}`}
-                      summary={`${tenSelectedCount} of ${ten.cards.length} selected`}
-                      count={ten.cards.length}
-                      nested
-                      checked={tenSelectedCount === ten.cards.length}
-                      mixed={tenSelectedCount > 0 && tenSelectedCount < ten.cards.length}
-                      onCheckedChange={(checked) => changeDickinsonCards(ten.cards, checked)}
-                    >
-                      <FilterSection title="Exact cards">
-                        {ten.cards.map((card) => <FilterCheckbox
-                          key={card.id}
-                          label={`#${card.rank} · ${card.front}`}
-                          checked={isDickinsonCardSelected(card)}
-                          onChange={(checked) => changeDickinsonCards([card], checked)}
-                        />)}
-                      </FilterSection>
-                    </FilterDisclosure>;
-                  })}
-                </FilterDisclosure>;
-              })}
-            </FilterDisclosure>
+            <DickinsonRankSelection title="By frequency rank" cards={vocabularyDeck.cards}
+              isSelected={isDickinsonCardSelected} onCardsChange={changeDickinsonCards} tenRankSubgroups />
           </>}
         </FilterDisclosure>
 

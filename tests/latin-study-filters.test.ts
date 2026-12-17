@@ -59,3 +59,17 @@ describe("Dickinson frequency-rank selections", () => {
     expect(groups.every((group) => group.cards.every((item) => item.rank! >= group.start && item.rank! <= group.end))).toBe(true);
   });
 });
+
+it("uses actual ranks for noun bands, even when most entries in a band are not nouns", () => {
+  const source = latinRowsToCards(parseCsv(fs.readFileSync("public/data/dickinson-latin-core.csv", "utf8")));
+  const nouns = source.filter(item => vocabularyFamily(item.partOfSpeech) === "Noun");
+  const groups = groupDickinsonCardsByFrequencyRank(nouns.map(item => card({
+    id: item.id, rank: item.frequencyRank, metadata: { partOfSpeech: item.partOfSpeech },
+  })));
+  expect(groups.slice(0, 2).map(({ start, end, cards }) => [start, end, cards.length])).toEqual([
+    [1, 50, 4], [51, 100, 18],
+  ]);
+  expect(groups.every(group => group.cards.every(item =>
+    item.rank! >= group.start && item.rank! <= group.end && vocabularyFamily(String(item.metadata?.partOfSpeech)) === "Noun"
+  ))).toBe(true);
+});

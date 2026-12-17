@@ -19,9 +19,14 @@ describe("expandable exact-card groups",()=>{
   expect(shared).toContain("if(isRedundantCardGroup(title,cards))");
   expect(shared).toContain("onChange={checked=>onCardChange(card,checked)}");
  });
- it("uses exact Dickinson card selection for both categories and subtypes",()=>{
-  expect(latin).toContain("<ExactCardGroup key={family}");expect(latin).toContain("<ExactCardGroup key={item.value}");
-  expect(latin.match(/onCardChange=\{\(card,checked\)=>changeDickinsonCards\(\[card\],checked\)\}/g)).toHaveLength(2);
-  expect(shared).toContain("export function ExactCardGroup");expect(shared).toContain("cards.filter(isSelected).length");expect(shared).toContain("<ExactCardSelection cards={cards}");
+ it("uses scoped rank groups and preserves exact Dickinson card selection",()=>{
+  const rankSelector = fs.readFileSync("src/features/latin/dickinson-rank-selection.tsx", "utf8");
+  expect(latin).toContain("<DickinsonRankSelection key={family}");
+  expect(latin).toContain("<DickinsonRankSelection key={item.value}");
+  expect(latin).toContain('cards={familyCards.filter(card => vocabularyPart(card) === item.value)}');
+  expect(rankSelector).toContain('onCardsChange([card], checked)');
+  expect(rankSelector).toContain('onCardsChange(band.cards, checked)');
+  expect(shared).toContain("export function ExactCardGroup");
+  expect(shared).toContain("<ExactCardSelection cards={cards}");
  });
 });
