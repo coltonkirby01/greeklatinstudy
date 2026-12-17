@@ -1,6 +1,7 @@
 import { ArrowLeft, Bookmark, ListMinus, Pause, Play, SkipForward } from "lucide-react";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LITERATURE_DECK_ID } from "../philosophy/philosophy-cards";
 import { useAuth } from "../auth/auth-context";
 import { useActiveStudyCheckpoint } from "./active-session-checkpoint";
 import { ADAPTIVE_PROFILES, adaptiveNeedBoost, adaptiveRepeatPenalty, constrainAdaptiveCoverage, type AdaptiveStrength } from "./adaptive-settings";
@@ -138,7 +139,7 @@ function avoidRecentlyPresentedCandidates(candidates: Candidate[], modeFor: (sou
 
 export function MultiSourceStudySession({ deck, sources, direction, resetKey, resumeSession, workspace, renderFront, renderBack, priorityPrompt, savedCardRefs, onToggleSavedCard, onDeselectCard, onRestoreCard, onOpenStats, reviewMode, onReviewModeChange, reviewAdaptiveStrength, onReviewAdaptiveStrengthChange }: Props) {
   const { user } = useAuth();
-  const sessionLanguage: StudySessionLanguage = deck.language === "greek" ? "Greek" : deck.language === "latin" ? "Latin" : "Philosophy";
+  const sessionLanguage: StudySessionLanguage = deck.language === "greek" ? "Greek" : deck.language === "latin" ? "Latin" : deck.id === LITERATURE_DECK_ID ? "Russian Literature" : "Philosophy";
   const [envelopes, setEnvelopes] = useState<Record<string, DeckProgressEnvelope>>({});
   const envelopesRef = useRef<Record<string, DeckProgressEnvelope>>({});
   const persistQueue = useRef<Promise<void>>(Promise.resolve());
@@ -175,7 +176,7 @@ export function MultiSourceStudySession({ deck, sources, direction, resetKey, re
   const [session, setSession] = useState<SessionMeta>(() => workspace ?? resumeSession ?? makeBuiltinSession(sessionLanguage, "learner"));
   const [warmup, setWarmup] = useState<WarmupMeta | null>(null);
   const sessionChoiceInitialized = useRef(Boolean(resumeSession || workspace));
-  const checkpoint = useActiveStudyCheckpoint(deck.language === "other" ? "philosophy" : deck.language, user?.id ?? null, async () => {
+  const checkpoint = useActiveStudyCheckpoint(deck.language === "other" ? (deck.id === LITERATURE_DECK_ID ? "litr485" : "philosophy") : deck.language, user?.id ?? null, async () => {
     await persistQueue.current;
     for (const deckId of [...failedDecksRef.current]) {
       const loaded = await loadProgressEnvelope(deckId, user);
