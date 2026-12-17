@@ -19,6 +19,7 @@ const SPECIAL_FORMS: Readonly<Record<string, string>> = {
   "adversus (-um)": "adversus, adversum",
   "senex -is": "senex, senis",
   "sanguis -inis": "sanguis, sanguinis",
+  "animal -ālis": "animal, animālis",
   "tempestas -tātis": "tempestas, tempestātis",
   "tenebrae -brārum": "tenebrae, tenebrārum",
 };
