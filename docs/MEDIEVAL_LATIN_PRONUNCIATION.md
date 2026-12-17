@@ -97,6 +97,6 @@ The grammar forms verify stress, morphology stripping, consonant doubling, dipht
 
 ## On-demand recordings
 
-The Edge Function accepts only known card IDs from a prepared pronunciation catalog. It verifies the caller’s session and site administrator membership, confirms the configured voice matches the saved Medieval Latin recording, and checks the shared cache before reserving a generation job. Public clients can read completed recording manifests but cannot create jobs or write clips. Reservations serialize generation and cap rolling 24-hour usage at 8,000 characters.
+The Edge Function accepts only known card IDs from a prepared pronunciation catalog. It verifies the caller’s session and site administrator membership, uses the voice shared by two previously approved Medieval Latin recordings, and checks the shared cache before reserving a generation job. Public clients can read completed recording manifests but cannot create jobs or write clips. Reservations serialize generation and cap rolling 24-hour usage at 8,000 characters.
 
 New paradigms and vocabulary synthesize complete individual forms, save reusable clips on the backend, and play them in chart order with short pauses within a column and a longer pause between columns. The front of a forward chart stays silent; reverse study can play the chart on its visible question face. Participles read the example only, not the rule. Use the catalog build script when adding or changing canonical Latin cards.

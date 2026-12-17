@@ -27,7 +27,7 @@ async function install(scenario: "guest" | "cached" | "old" | "owned" | "changed
       return Response.json(scenario==="cached" ? [{groups:[["saved/cached.mp3"]]}] : stored ? [{groups:stored}] : []);
     }
     if (route.endsWith("/course_audio_assets")) {
-      if (url.searchParams.get("select")==="engine") return Response.json([{engine:`ElevenLabs eleven_v3 · voice ${scenario==="changed-voice"?"different":"approved"}`}]);
+      if (url.searchParams.get("select")==="engine") return Response.json([{engine:"ElevenLabs eleven_v3 · voice approved"},{engine:`ElevenLabs eleven_v3 · voice ${scenario==="changed-voice"?"different":"approved"}`}]);
       return Response.json(scenario==="old" ? [{ storage_path:"saved/legacy.mp3" }] : []);
     }
     if (route.endsWith("/claim_latin_audio")) return Response.json(scenario === "locked" ? { status:"pending" } : {status:"claimed",id:"reserved"});

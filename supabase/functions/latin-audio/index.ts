@@ -87,12 +87,15 @@ Deno.serve(async request => {
     const savedRecording = (await db<{ storage_path: string }[]>(`course_audio_assets?id=${eq(id)}&storage_path=not.is.null&select=storage_path&limit=1`))[0];
     if (savedRecording) return json({ groups: [[savedRecording.storage_path]] });
 
-    const voice = Deno.env.get("ELEVENLABS_MEDIEVAL_LATIN_VOICE_ID")?.trim();
     const key = Deno.env.get("ELEVENLABS_API_KEY")?.trim();
-    const savedVoice = (await db<{ engine: string }[]>(
-      "course_audio_assets?id=eq.latin-passive-indicative-present-1st&select=engine&limit=1",
-    ))[0];
-    if (!key || !voice || savedVoice?.engine !== `ElevenLabs ${model} · voice ${voice}`) {
+    // The recordings identify the exact previously approved voice, even if the
+    // older prewarm function's Latin-generation setting has since been locked.
+    const samples = await db<{ engine: string }[]>(
+      "course_audio_assets?id=in.(latin-passive-indicative-present-1st,latin-active-indicative-present-1st)&select=engine",
+    );
+    const recordedEngine = samples[0]?.engine;
+    const voice = /^ElevenLabs eleven_v3 · voice ([A-Za-z0-9_-]+)$/u.exec(recordedEngine ?? "")?.[1];
+    if (!key || !voice || samples.length !== 2 || samples.some(sample => sample.engine !== recordedEngine)) {
       return json({ error: "The approved Medieval Latin voice is not available. No credits were used." }, 503);
     }
 
@@ -160,7 +163,7 @@ Deno.serve(async request => {
     const groups = cards[id].map(group => group.map(phrase => clipByText.get(phrase)!.path));
     await db("latin_audio_manifests?on_conflict=asset_id", {
       method: "POST", headers: { Prefer: "resolution=ignore-duplicates" },
-      body: JSON.stringify({ asset_id: id, groups, engine: savedVoice.engine }),
+      body: JSON.stringify({ asset_id: id, groups, engine: recordedEngine }),
     });
     await finish("done");
     return json({ groups });
