@@ -66,9 +66,11 @@ export function refreshSeedQuestions(
       );
       if (!old) return card;
       const notes = card.notes === old.notes ? next.notes : card.notes;
-      if (card.front === next.front && card.back === next.back && card.notes === notes) return card;
+      const source = card.source === old.source ? next.source : card.source;
+      const category = card.category === old.category ? next.category : card.category;
+      if (card.front === next.front && card.back === next.back && card.notes === notes && card.source === source && card.category === category) return card;
       changed = true;
-      return { ...card, front: next.front, back: next.back, notes };
+      return { ...card, front: next.front, back: next.back, notes, source, category };
     }
     if (next.front === card.front || previousFronts.get(card.id) !== card.front) return card;
     changed = true;

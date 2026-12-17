@@ -11,7 +11,8 @@ import { PhilosophyPage, type PrivateCourse } from "./philosophy-page";
 
 const DECK_DATA = `${import.meta.env.BASE_URL}data/philosophy-collection-v1.json`;
 const LITERATURE_DATA = `${import.meta.env.BASE_URL}data/litr485-collection-v1.json`;
-const LITERATURE_SEED_FLAG = "greek-latin-study:russian-literature-seed-v1-loaded";
+const LITERATURE_SEED_V1_FLAG = "greek-latin-study:russian-literature-seed-v1-loaded";
+const LITERATURE_SEED_FLAG = "greek-latin-study:russian-literature-seed-v2-loaded";
 const SEED_FLAG = "greek-latin-study:philosophy-seed-v1-loaded";
 
 type EncryptedDeck = { version: number; algorithm: string; compression: string; iv: string; ciphertext: string };
@@ -53,13 +54,16 @@ async function openEncryptedDeck(keyString: string, path: string) {
   return { cards, previousFronts, previousCards, essentialIds };
 }
 
-function seedCollection(data: Awaited<ReturnType<typeof openEncryptedDeck>>, cardsKey: string, flag: string) {
+function seedCollection(data: Awaited<ReturnType<typeof openEncryptedDeck>>, cardsKey: string, flag: string, previousFlag?: string) {
   const saved = localStorage.getItem(cardsKey);
   const localCards = saved ? parsePhilosophyExport(JSON.parse(saved) as unknown) : [];
   const firstLoad = localStorage.getItem(flag) !== "1";
   const refreshed = refreshSeedQuestions(localCards, data.cards, data.previousFronts, data.previousCards);
   if (firstLoad || refreshed !== localCards) {
-    const cards = firstLoad ? mergePhilosophyCards(data.cards, refreshed) : refreshed;
+    const upgraded = firstLoad && previousFlag && localStorage.getItem(previousFlag) === "1";
+    const previousSeedIds = new Set(data.previousCards.map(({ id }) => id));
+    const newSeeds = upgraded ? data.cards.filter(({ id }) => !previousSeedIds.has(id)) : data.cards;
+    const cards = firstLoad ? mergePhilosophyCards(newSeeds, refreshed) : refreshed;
     localStorage.setItem(cardsKey, serializePhilosophyCards(cards));
   }
   if (firstLoad) localStorage.setItem(flag, "1");
@@ -115,7 +119,7 @@ export function PrivatePhilosophyPage() {
       if (!data.essentialIds.size || [...data.essentialIds].some(id => !seedIds.has(id))) {
         throw new Error("Invalid selection.");
       }
-      seedCollection(data, LITERATURE_CARDS_KEY, LITERATURE_SEED_FLAG);
+      seedCollection(data, LITERATURE_CARDS_KEY, LITERATURE_SEED_FLAG, LITERATURE_SEED_V1_FLAG);
       setLiteratureSelection({ essentialIds: data.essentialIds, seedIds });
       setCourse(next);
     } catch {
