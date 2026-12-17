@@ -20,6 +20,11 @@ const SPECIAL_FORMS: Readonly<Record<string, string>> = {
   "senex -is": "senex, senis",
   "sanguis -inis": "sanguis, sanguinis",
   "animal -ālis": "animal, animālis",
+  "parēns -ntis": "parēns, parentis",
+  "frequēns -ntis": "frequēns, frequentis",
+  "praesēns -ntis": "praesēns, praesentis",
+  "recēns -ntis": "recēns, recentis",
+  "sapiēns -ntis": "sapiēns, sapientis",
   "tempestas -tātis": "tempestas, tempestātis",
   "tenebrae -brārum": "tenebrae, tenebrārum",
 };
