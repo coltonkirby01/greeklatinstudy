@@ -51,7 +51,7 @@ function fullNounGenitive(nominative: string, shortened: string): string {
   }
   if (suffix === "minis" && nominative.endsWith("men")) return nominative.slice(0, -3) + suffix;
   if ((suffix === "ātis" || suffix === "tātis") && nominative.endsWith("ās")) {
-    return nominative.slice(0, -2) + (suffix === "tātis" ? "tātis" : "ātis");
+    return nominative.slice(0, -2) + "ātis";
   }
   if (suffix === "ūtis" && nominative.endsWith("ūs")) return nominative.slice(0, -2) + suffix;
   if (suffix === "ntis" && nominative.endsWith("ns")) return nominative.slice(0, -2) + suffix;
