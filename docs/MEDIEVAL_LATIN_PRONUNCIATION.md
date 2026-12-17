@@ -76,7 +76,7 @@ The current 24 active-indicative and 12 passive-indicative paradigm cards have s
 
 ## Paid-generation safeguard
 
-Latin study is cache-only until the user explicitly approves generation. The learner-facing Latin audio component queries Supabase for an existing cached MP3 and **does not call the generation Edge Function**.
+Latin study is cache-only until the user explicitly approves generation. The learner-facing Latin audio component checks for an existing cached MP3 and **does not call the generation Edge Function**. Dickinson vocabulary cards also offer on-demand local browser speech when a cached recording is unavailable. This fallback is approximate, and it neither calls ElevenLabs nor spends credits. The **A** key controls playback on whichever Latin card face is visible, matching the Greek study interaction. It reads complete spoken words even where a dictionary entry abbreviates adjective endings.
 
 The Edge Function also requires an explicit `allowGeneration: true` request before a missing or changed Latin asset may call ElevenLabs. This is intentionally separate from Greek's existing on-demand behavior. Do not add Latin IDs to an automatic prewarm workflow without explicit user approval.
 
