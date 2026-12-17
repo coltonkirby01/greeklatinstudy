@@ -156,9 +156,16 @@ export function MedievalLatinAudio({ assetId, label, spokenText }: { assetId: st
     const utterance = new SpeechSynthesisUtterance(speechWords);
     utterance.lang = "la";
     utterance.rate = 0.85;
-    const latinVoice = window.speechSynthesis.getVoices().find((voice) =>
-      /^la(?:-|_|$)/i.test(voice.lang));
-    if (latinVoice) utterance.voice = latinVoice;
+    const voices = window.speechSynthesis.getVoices();
+    const latinVoice = voices.find((voice) => /^la(?:-|_|$)/i.test(voice.lang)) ??
+      // When Latin is unavailable, Italian is often more intelligible for
+      // traditional Latin than the browser's default English voice. It remains
+      // an approximation of the site's normalized Medieval Latin system.
+      voices.find((voice) => /^it(?:-|_|$)/i.test(voice.lang));
+    if (latinVoice) {
+      utterance.voice = latinVoice;
+      utterance.lang = latinVoice.lang;
+    }
     speechRef.current = utterance;
 
     const finish = () => {
