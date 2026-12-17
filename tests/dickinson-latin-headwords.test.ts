@@ -60,7 +60,7 @@ describe("Dickinson Latin headword presentation", () => {
 
   it("uses commas with adjective, pronoun, noun, and preposition paradigms", () => {
     expect(formatDickinsonLatinHeadword("bonus -a -um", "Adjective: 1st and 2nd Declension"))
-      .toBe("bonus, -a, -um");
+      .toBe("bonus, bona, bonum");
     expect(formatDickinsonLatinHeadword("ācer ācris ācre", "Adjective: 3rd Declension"))
       .toBe("ācer, ācris, ācre");
     expect(formatDickinsonLatinHeadword("hic haec hoc", "Pronoun"))
@@ -68,11 +68,64 @@ describe("Dickinson Latin headword presentation", () => {
     expect(formatDickinsonLatinHeadword("ego meī mihi mē", "Pronoun"))
       .toBe("ego, meī, mihi, mē");
     expect(formatDickinsonLatinHeadword("arma -ōrum n. pl.", "Noun: 2nd Declension"))
-      .toBe("arma, -ōrum n. pl.");
+      .toBe("arma, armōrum");
     expect(formatDickinsonLatinHeadword("deus -ī m.; dea -ae f.", "Noun: 2nd Declension"))
-      .toBe("deus, -ī m.; dea, -ae f.");
+      .toBe("deus, deī; dea, deae");
     expect(formatDickinsonLatinHeadword("ā ab abs", "Preposition"))
       .toBe("ā, ab, abs");
+  });
+
+  it("expands adjectives and pronouns rather than showing dictionary suffixes", () => {
+    const examples: Array<[string, string, string]> = [
+      ["adversus -a -um", "Adjective: 1st and 2nd Declension", "adversus, adversa, adversum"],
+      ["aeger aegra aegrum", "Adjective: 1st and 2nd Declension", "aeger, aegra, aegrum"],
+      ["pulcher -chra -chrum", "Adjective: 1st and 2nd Declension", "pulcher, pulchra, pulchrum"],
+      ["dexter -tra -trum", "Adjective: 1st and 2nd Declension", "dexter, dextra, dextrum"],
+      ["integer -gra -grum:", "Adjective: 1st and 2nd Declension", "integer, integra, integrum"],
+      ["tener -era -erum", "Adjective: 1st and 2nd Declension", "tener, tenera, tenerum"],
+      ["plērus- plēra- plērumque", "Adjective: 1st and 2nd Declension", "plērusque, plēraque, plērumque"],
+      ["paucī -ae -a", "Adjective: 1st and 2nd Declension", "paucī, paucae, pauca"],
+      ["brevis -e", "Adjective: 3rd Declension", "brevis, breve"],
+      ["celer -is -e", "Adjective: 3rd Declension", "celer, celeris, celere"],
+      ["volucer -cris -cre", "Adjective: 3rd Declension", "volucer, volucris, volucre"],
+      ["fēlīx -īcis", "Adjective: 3rd Declension", "fēlīx, fēlīcis"],
+      ["pauper -eris", "Adjective: 3rd Declension", "pauper, pauperis"],
+      ["aliquis -quae -quod", "Pronoun", "aliquis, aliquae, aliquod"],
+      ["meus -a -um", "Pronoun", "meus, mea, meum"],
+      ["quālis -e", "Pronoun", "quālis, quāle"],
+      ["mīlle (pl.) mīlia", "Adjective: Numeral", "mīlle, mīlia"],
+      ["necesse (indecl. adj.)", "Adjective: Indeclinable", "necesse"],
+      ["adversus (-um)", "Adverb", "adversus, adversum"],
+    ];
+    for (const [source, partOfSpeech, expected] of examples) {
+      expect(formatDickinsonLatinHeadword(source, partOfSpeech)).toBe(expected);
+    }
+  });
+
+  it("expands noun genitives without leaking grammatical tags to the question", () => {
+    const examples: Array<[string, string]> = [
+      ["amīcitia -ae f.", "amīcitia, amīcitiae"],
+      ["bellum -ī n.", "bellum, bellī"],
+      ["convīvium -iī n.", "convīvium, convīviī"],
+      ["āgmen -minis n.", "āgmen, āgminis"],
+      ["aetās -tātis f.", "aetās, aetātis"],
+      ["necessitās -tātis f.", "necessitās, necessitātis"],
+      ["cīvitās -ātis f.", "cīvitās, cīvitātis"],
+      ["salūs -ūtis f.", "salūs, salūtis"],
+      ["sacerdōs -dōtis m./f.", "sacerdōs, sacerdōtis"],
+      ["tempus -oris n.", "tempus, temporis"],
+      ["senex -is m.", "senex, senis"],
+      ["dīvitiae -ārum f. pl.", "dīvitiae, dīvitiārum"],
+      ["tenebrae -brārum f. pl.", "tenebrae, tenebrārum"],
+      ["moenia -ium n. pl.", "moenia, moenium"],
+      ["aciēs -ēī f.", "aciēs, aciēī"],
+      ["vīs f.", "vīs"],
+      ["nefās n. indecl.", "nefās"],
+      ["nihil, nīl", "nihil, nīl"],
+    ];
+    for (const [source, expected] of examples) {
+      expect(formatDickinsonLatinHeadword(source, "Noun: 3rd Declension")).toBe(expected);
+    }
   });
 
   it("keeps all published cards and their original IDs and ranks", async () => {
@@ -89,6 +142,16 @@ describe("Dickinson Latin headword presentation", () => {
       expect(card.front).toBe(displayed);
       expect(card.reverseBack).toBe(displayed);
       expect(card.back).toBeTruthy();
+      if (original.partOfSpeech.startsWith("Noun")) {
+        expect(card.front).not.toMatch(/(?:^|\\s)(?:m\\.|f\\.|n\\.|pl\\.|indecl\\.)/);
+        expect(card.front).not.toMatch(/(?:^|[,;]\\s*)-\\p{L}/u);
+        if (original.headword.includes(" n.")) expect(card.notes).toContain("Gender / number:");
+      }
+      if (original.partOfSpeech.startsWith("Noun") ||
+          original.partOfSpeech.startsWith("Adjective") ||
+          original.partOfSpeech.startsWith("Pronoun")) {
+        expect(card.front, original.headword).not.toMatch(/(?:^|[,;]\\s*)-\\p{L}/u);
+      }
     }
     const abbreviated = originals.filter((card) => card.partOfSpeech.startsWith("Verb") &&
       card.headword.trim().split(/\s+/).length === 2);
