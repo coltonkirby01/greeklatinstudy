@@ -31,8 +31,8 @@ export const COURSE_LABELS = {
   litr485: "LITR 485: Russian Literature",
 } as const;
 export type PrivateCourse = keyof typeof COURSE_LABELS;
-type CourseProps = { course: PrivateCourse; onCourseChange: (course: PrivateCourse) => void; literatureSelection: { essentialIds: ReadonlySet<string>; seedIds: ReadonlySet<string> } | null };
-type Scope = "core" | "all";
+type CourseProps = { course: PrivateCourse; onCourseChange: (course: PrivateCourse) => void; literatureSelection: { essentialIds: ReadonlySet<string>; seedIds: ReadonlySet<string>; practiceIds: ReadonlySet<string> } | null };
+type Scope = "core" | "all" | "practice";
 
 function legacyCompatibleStorage(storage: WorkspaceStorage, migrateLegacy: boolean): WorkspaceStorage {
   return {
@@ -48,8 +48,10 @@ function legacyCompatibleStorage(storage: WorkspaceStorage, migrateLegacy: boole
     },
   };
 }
-function loadScope(storage: WorkspaceStorage, key: string): Scope {
-  return storage.getItem(key) === '"all"' ? "all" : "core";
+function loadScope(storage: WorkspaceStorage, key: string, hasPractice: boolean): Scope {
+  const stored = storage.getItem(key);
+  if (stored === '"all"') return "all";
+  return hasPractice && stored === '"practice"' ? "practice" : "core";
 }
 
 function loadInitialCards(key: string): { cards: PhilosophyCard[]; error: string | null } {
@@ -70,6 +72,8 @@ function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, control
 }) {
   const { user, configured } = useAuth();
   const literature = course === "litr485";
+  const practiceIds = literature ? literatureSelection?.practiceIds : undefined;
+  const hasPractice = Boolean(practiceIds?.size);
   const deckId = literature ? LITERATURE_DECK_ID : PHILOSOPHY_DECK_ID;
   const cardsKey = literature ? LITERATURE_CARDS_KEY : PHILOSOPHY_CARDS_KEY;
   const deckTitle = literature ? "Russian Literature" : "Philosophy";
@@ -83,7 +87,7 @@ function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, control
   const [view, setView] = useState<"cards" | "study" | "stats">("study");
   const [statsSessionId, setStatsSessionId] = useState<string | null>(null);
   const [resumeSession, setResumeSession] = useState<{id: string; startedAt: number; name?: string} | null>(null);
-  const [scope, setScope] = useState(() => loadScope(storage, scopeKey));
+  const [scope, setScope] = useState(() => loadScope(storage, scopeKey, hasPractice));
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -101,7 +105,7 @@ function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, control
   }, (value) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return;
     const stored = value as Record<string, unknown>;
-    if (stored.scope === "core" || stored.scope === "all") setScope(stored.scope);
+    if (stored.scope === "core" || stored.scope === "all" || (hasPractice && stored.scope === "practice")) setScope(stored.scope);
     if (typeof stored.includeSavedCards === "boolean") setIncludeSavedCards(stored.includeSavedCards);
     const exclusions = restoreCardExclusions(stored.excludedCardRefs);
     if (exclusions) excludedCards.replace(exclusions);
@@ -135,8 +139,11 @@ function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, control
     }
   }, [cardsKey, cards, dirty]);
 
-  const coreCards = useMemo(() => cards.filter((card) => literature ? Boolean(literatureSelection && (literatureSelection.essentialIds.has(card.id) || !literatureSelection.seedIds.has(card.id))) : inPhilosophyCore(card.id)), [cards, literature, literatureSelection]);
-  const activeCards = scope === "core" ? coreCards : cards;
+  const standardCards = useMemo(() => practiceIds?.size ? cards.filter(card => !practiceIds.has(card.id)) : cards, [cards, practiceIds]);
+  const practiceCards = useMemo(() => practiceIds?.size ? cards.filter(card => practiceIds.has(card.id)) : [], [cards, practiceIds]);
+  const coreCards = useMemo(() => standardCards.filter((card) => literature ? Boolean(literatureSelection && (literatureSelection.essentialIds.has(card.id) || !literatureSelection.seedIds.has(card.id))) : inPhilosophyCore(card.id)), [standardCards, literature, literatureSelection]);
+  const practice = hasPractice && scope === "practice";
+  const activeCards = practice ? practiceCards : scope === "all" ? standardCards : coreCards;
   const topicGroups = useMemo(() => {
     const groups = new Map<string, PhilosophyCard[]>();
     for (const card of activeCards) {
@@ -151,10 +158,10 @@ function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, control
   function selectCards(ids: readonly string[], checked: boolean) {
     excludedCards.setMany(ids.map(cardId => ({ deckId, cardId })), !checked);
   }
-  const savedEntries = useMemo(() => cards.flatMap(card => {
+  const savedEntries = useMemo(() => (practice ? practiceCards : standardCards).flatMap(card => {
     const key = savedCardRef(deckId, card.id);
     return savedCards.refs.has(key) ? [{ key, card }] : [];
-  }), [cards, deckId, savedCards.refs]);
+  }), [practice, practiceCards, standardCards, deckId, savedCards.refs]);
   function changeSavedCards(checked: boolean) {
     setIncludeSavedCards(checked);
     if (checked) selectCards(savedEntries.map(({ card }) => card.id), true);
@@ -194,9 +201,10 @@ function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, control
     const scopeIds = new Set(activeCards.map(card => card.id));
     return deck.cards.filter(card => {
       const ref = savedCardRef(deck.id, card.id);
+      if (Boolean(practiceIds?.has(card.id)) !== practice) return false;
       return !excludedCards.refs.has(ref) && (scopeIds.has(card.id) || (includeSavedCards && savedCards.refs.has(ref)));
     });
-  }, [activeCards, deck, excludedCards.refs, includeSavedCards, savedCards.refs]);
+  }, [activeCards, deck, excludedCards.refs, includeSavedCards, practice, practiceIds, savedCards.refs]);
   const sources = useMemo<StudySourceDefinition[]>(() => selectedCards.length ? [{
     id: deckId, label: deckTitle, deck, cards: selectedCards, studyKey: direction, direction,
   }] : [], [deck, deckId, deckTitle, direction, selectedCards]);
@@ -288,7 +296,7 @@ function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, control
     </header>
 
     <section className="philosophy-intro">
-      <div><p className="eyebrow">Personal study collection</p><h1>{deckTitle} flashcards</h1><p>Choose Essential or All, then study by author or from Saved Cards. Workspaces and Stats use the same study tools as the language decks.</p></div>
+      <div><p className="eyebrow">Personal study collection</p><h1>{deckTitle} flashcards</h1><p>{hasPractice ? "Review Essential or All cards by author, or choose Exam Practice for scene analysis, comparisons, and essay drills." : "Choose Essential or All, then study by author or from Saved Cards. Workspaces and Stats use the same study tools as the language decks."}</p></div>
       <span className="philosophy-card-count">{activeCards.length} {activeCards.length === 1 ? "card" : "cards"}</span>
     </section>
 
@@ -314,9 +322,10 @@ function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, control
       : configured
         ? <>Guest study is saved on this device. <Link to="/account" target="_blank" rel="noopener noreferrer">Sign in to your study account</Link> to sync across devices, then return to this private tab.</>
         : "Guest study is saved on this device."}</p>}
-    {view !== "stats" && cards.length > coreCards.length && <div className="philosophy-scope" role="group" aria-label="Deck size">
+    {view !== "stats" && (standardCards.length > coreCards.length || hasPractice) && <div className="philosophy-scope" role="group" aria-label="Study category">
       <button type="button" disabled={!cloudSettings.ready} aria-pressed={scope === "core"} onClick={() => setScope("core")}>Essential cards ({coreCards.length})</button>
-      <button type="button" disabled={!cloudSettings.ready} aria-pressed={scope === "all"} onClick={() => setScope("all")}>All cards ({cards.length})</button>
+      <button type="button" disabled={!cloudSettings.ready} aria-pressed={scope === "all"} onClick={() => setScope("all")}>All cards ({standardCards.length})</button>
+      {hasPractice && <button type="button" disabled={!cloudSettings.ready} aria-pressed={practice} onClick={() => setScope("practice")}>Exam Practice ({practiceCards.length})</button>}
     </div>}
     {view === "cards" && <p className="philosophy-storage-note">The complete private link opens this page; anyone who has it can access the deck. Card edits are saved in this browser, not automatically synced. Export a backup to retain your changes.</p>}
     {storageError && <p className="philosophy-error" role="alert">{storageError}</p>}
@@ -364,8 +373,8 @@ function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, control
         <FilterSection title="Study direction" description="Forward and Reverse retain separate review histories.">
           <FilterDirectionControl direction={direction} onChange={setDirection} labels={{ forward: "Question → Answer", reverse: "Answer → Question" }} />
         </FilterSection>
-        <FilterSection title="Quick select" description="Select or deselect the current essential/full study pool." onAll={() => selectCards(activeCards.map((card) => card.id), true)} onNone={() => selectCards(activeCards.map((card) => card.id), false)}>
-          <span className="philosophy-filter-tip">Use the author headings below to choose topics or individual cards without resetting review history.</span>
+        <FilterSection title="Quick select" description="Select or deselect cards in the current study category." onAll={() => selectCards(activeCards.map((card) => card.id), true)} onNone={() => selectCards(activeCards.map((card) => card.id), false)}>
+          <span className="philosophy-filter-tip">Use the headings below to choose topics or individual cards without resetting review history.</span>
         </FilterSection>
         <SavedCardsFilter items={savedEntries.map(({key, card}) => ({
           key, label: card.front, category: card.category || "Uncategorized",
