@@ -11,8 +11,7 @@ import { PhilosophyPage, type PrivateCourse } from "./philosophy-page";
 
 const DECK_DATA = `${import.meta.env.BASE_URL}data/philosophy-collection-v1.json`;
 const LITERATURE_DATA = `${import.meta.env.BASE_URL}data/litr485-collection-v1.json`;
-const LITERATURE_SEED_V1_FLAG = "greek-latin-study:russian-literature-seed-v1-loaded";
-const LITERATURE_SEED_FLAG = "greek-latin-study:russian-literature-seed-v2-loaded";
+const literatureSeedFlag = (revision: number) => `greek-latin-study:russian-literature-seed-v${revision}-loaded`;
 const SEED_FLAG = "greek-latin-study:philosophy-seed-v1-loaded";
 
 type EncryptedDeck = { version: number; algorithm: string; compression: string; iv: string; ciphertext: string };
@@ -37,7 +36,7 @@ async function openEncryptedDeck(keyString: string, path: string) {
   const compressed = await crypto.subtle.decrypt({ name: "AES-GCM", iv: base64UrlBytes(encrypted.iv) }, key, base64UrlBytes(encrypted.ciphertext));
   const decompressed = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
   const plaintext = await new Response(decompressed).text();
-  const value = JSON.parse(plaintext) as { previousFronts?: unknown; previousCards?: unknown; previousRevisionCards?: unknown; cardRevisionHistory?: unknown; essentialIds?: unknown };
+  const value = JSON.parse(plaintext) as { previousFronts?: unknown; previousCards?: unknown; previousRevisionCards?: unknown; cardRevisionHistory?: unknown; essentialIds?: unknown; seedRevision?: unknown; previousSeedIds?: unknown };
   const cards = parsePhilosophyExport(value);
   const previousFronts = new Map<string, string>();
   if (value.previousFronts && typeof value.previousFronts === "object" && !Array.isArray(value.previousFronts)) {
@@ -51,18 +50,30 @@ async function openEncryptedDeck(keyString: string, path: string) {
   );
   const essentialIds = new Set(Array.isArray(value.essentialIds) ?
     value.essentialIds.filter((id): id is string => typeof id === "string") : []);
-  return { cards, previousFronts, previousCards, essentialIds };
+  const seedRevision = typeof value.seedRevision === "number" && Number.isSafeInteger(value.seedRevision)
+    && value.seedRevision > 1 && value.seedRevision < 1000 ? value.seedRevision : 2;
+  const previousSeedIds = new Map<number, Set<string>>();
+  if (value.previousSeedIds && typeof value.previousSeedIds === "object") {
+    for (const [revision, ids] of Object.entries(value.previousSeedIds)) {
+      const number = Number(revision);
+      if (Number.isSafeInteger(number) && number > 0 && number < seedRevision && Array.isArray(ids)) {
+        previousSeedIds.set(number, new Set(ids.filter((id): id is string => typeof id === "string")));
+      }
+    }
+  }
+  if (!previousSeedIds.has(1) && previousCards.length) {
+    previousSeedIds.set(1, new Set(previousCards.map(({ id }) => id)));
+  }
+  return { cards, previousFronts, previousCards, essentialIds, seedRevision, previousSeedIds };
 }
 
-function seedCollection(data: Awaited<ReturnType<typeof openEncryptedDeck>>, cardsKey: string, flag: string, previousFlag?: string) {
+function seedCollection(data: Awaited<ReturnType<typeof openEncryptedDeck>>, cardsKey: string, flag: string, latestPriorSeedIds?: ReadonlySet<string>) {
   const saved = localStorage.getItem(cardsKey);
   const localCards = saved ? parsePhilosophyExport(JSON.parse(saved) as unknown) : [];
   const firstLoad = localStorage.getItem(flag) !== "1";
   const refreshed = refreshSeedQuestions(localCards, data.cards, data.previousFronts, data.previousCards);
   if (firstLoad || refreshed !== localCards) {
-    const upgraded = firstLoad && previousFlag && localStorage.getItem(previousFlag) === "1";
-    const previousSeedIds = new Set(data.previousCards.map(({ id }) => id));
-    const newSeeds = upgraded ? data.cards.filter(({ id }) => !previousSeedIds.has(id)) : data.cards;
+    const newSeeds = latestPriorSeedIds ? data.cards.filter(({ id }) => !latestPriorSeedIds.has(id)) : data.cards;
     const cards = firstLoad ? mergePhilosophyCards(newSeeds, refreshed) : refreshed;
     localStorage.setItem(cardsKey, serializePhilosophyCards(cards));
   }
@@ -119,7 +130,10 @@ export function PrivatePhilosophyPage() {
       if (!data.essentialIds.size || [...data.essentialIds].some(id => !seedIds.has(id))) {
         throw new Error("Invalid selection.");
       }
-      seedCollection(data, LITERATURE_CARDS_KEY, LITERATURE_SEED_FLAG, LITERATURE_SEED_V1_FLAG);
+      const previousRevision = [...data.previousSeedIds.keys()].sort((a, b) => b - a)
+        .find(revision => localStorage.getItem(literatureSeedFlag(revision)) === "1");
+      seedCollection(data, LITERATURE_CARDS_KEY, literatureSeedFlag(data.seedRevision),
+        previousRevision === undefined ? undefined : data.previousSeedIds.get(previousRevision));
       setLiteratureSelection({ essentialIds: data.essentialIds, seedIds });
       setCourse(next);
     } catch {
