@@ -1,3 +1,5 @@
+import { DICKINSON_EXPANDED_VERBS } from "./dickinson-expanded-verbs";
+
 /**
  * Format Dickinson headwords for study without modifying the published CSV or
  * the stable source headword used to construct card IDs.
@@ -29,6 +31,9 @@ export function formatDickinsonLatinHeadword(headword: string, partOfSpeech: str
   const original = headword.trim();
 
   if (partOfSpeech.startsWith("Verb")) {
+    const expanded = DICKINSON_EXPANDED_VERBS[original];
+    if (expanded) return expanded;
+
     const parts = original.split(/\s+/);
 
     // Standard first-conjugation entries (including full or abbreviated
