@@ -1,247 +1,258 @@
-import { Pause, Play } from "lucide-react";
+import { LoaderCircle, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useAuth } from "../auth/auth-context";
 import { studyAudioShortcutAllowed } from "../study/study-shortcuts";
 import { isSupabaseConfigured, supabaseAnonKey, supabaseUrl } from "../../lib/supabase-config";
 
-type CourseAudioAsset = {
-  id: string;
-  mime_type: string;
-  storage_path: string | null;
-};
+type LatinRecording = string[][];
+type Clip = { path: string; pauseAfter: number };
+type Playback = { clips: Clip[]; next: number; current: HTMLAudioElement | null; timer?: number; paused: boolean };
+const checkAge = 2 * 60 * 1000;
+const recordingCache = new Map<string, { promise: Promise<LatinRecording | null>; checkedAt: number }>();
+const recordingReadyEvent = "latin-recording-ready";
+const formGap = 110;
+const columnGap = 350;
 
-type RememberedPath = { path: string; checkedAt: number };
-type MemoryAsset = { promise: Promise<CourseAudioAsset | null>; checkedAt: number };
-
-const assetCache = new Map<string, MemoryAsset>();
-let activeBrowserLatinSpeech: { utterance: SpeechSynthesisUtterance; stop: () => void } | null = null;
-const storageCacheVersion = "medieval-latin-audio-v1";
-const persistentPathMaxAgeMs = 5 * 60 * 1_000;
-
-function persistentCacheKey(assetId: string) {
-  return `${storageCacheVersion}:${assetId}`;
+function validRecording(value: unknown): value is LatinRecording {
+  return Array.isArray(value) && value.length > 0 && value.length <= 8 && value.every(group =>
+    Array.isArray(group) && group.length > 0 && group.length <= 36 && group.every(path =>
+      typeof path === "string" && path.length <= 350 && /^[-\p{L}\p{N}_|./]+\.mp3$/u.test(path) &&
+      path.split("/").every(segment => segment !== "." && segment !== ".." && segment !== ""),
+    ),
+  );
 }
 
-function readPersistentPath(assetId: string): RememberedPath | null {
-  try {
-    const raw = window.localStorage.getItem(persistentCacheKey(assetId));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<RememberedPath>;
-    if (typeof parsed.path !== "string" || typeof parsed.checkedAt !== "number") return null;
-    if (Date.now() - parsed.checkedAt > persistentPathMaxAgeMs) return null;
-    return { path: parsed.path, checkedAt: parsed.checkedAt };
-  } catch {
-    return null;
-  }
+function audioUrl(path: string) {
+  return `${supabaseUrl}/storage/v1/object/public/course-audio/${path.split("/").map(encodeURIComponent).join("/")}`;
 }
-
-function writePersistentPath(assetId: string, path: string) {
-  try {
-    window.localStorage.setItem(persistentCacheKey(assetId), JSON.stringify({ path, checkedAt: Date.now() } satisfies RememberedPath));
-  } catch {
-    // Storage can be disabled; the in-memory cache still avoids repeated lookups.
-  }
+function preload(path: string) {
+  const audio = new Audio(audioUrl(path));
+  audio.preload = "auto";
+  return audio;
 }
-
-function publicAudioUrl(asset: CourseAudioAsset) {
-  if (!supabaseUrl || !asset.storage_path) return "";
-  const encodedPath = asset.storage_path.split("/").map(encodeURIComponent).join("/");
-  return `${supabaseUrl}/storage/v1/object/public/course-audio/${encodedPath}`;
-}
-
-async function fetchCachedAsset(assetId: string) {
-  if (!isSupabaseConfigured || !supabaseUrl || !supabaseAnonKey) return null;
-  const remembered = readPersistentPath(assetId);
-  if (remembered) return { id: assetId, mime_type: "audio/mpeg", storage_path: remembered.path } satisfies CourseAudioAsset;
-
-  const url = new URL(`${supabaseUrl}/rest/v1/course_audio_assets`);
-  url.searchParams.set("id", `eq.${assetId}`);
-  url.searchParams.set("select", "id,mime_type,storage_path");
+async function metadata(table: string, column: string, id: string, select: string) {
+  const url = new URL(`${supabaseUrl}/rest/v1/${table}`);
+  url.searchParams.set(column, `eq.${id}`);
+  url.searchParams.set("select", select);
   url.searchParams.set("limit", "1");
-  const response = await fetch(url, { headers: { apikey: supabaseAnonKey, Accept: "application/json" } });
-  if (!response.ok) return null;
-  const asset = ((await response.json()) as CourseAudioAsset[])[0];
-  if (!asset?.storage_path) return null;
-  writePersistentPath(assetId, asset.storage_path);
-  return asset;
-}
-
-function loadCachedAsset(assetId: string) {
-  const cached = assetCache.get(assetId);
-  if (cached && Date.now() - cached.checkedAt <= persistentPathMaxAgeMs) return cached.promise;
-  if (cached) assetCache.delete(assetId);
-
-  const promise = fetchCachedAsset(assetId).catch(() => null).then((asset) => {
-    if (!asset) assetCache.delete(assetId);
-    return asset;
+  const response = await fetch(url, {
+    headers: { apikey: supabaseAnonKey!, Accept: "application/json" },
+    signal: AbortSignal.timeout(7000),
   });
-  assetCache.set(assetId, { promise, checkedAt: Date.now() });
+  return response.ok ? (await response.json() as Array<Record<string, unknown>>)[0] : undefined;
+}
+async function fetchCachedRecording(id: string): Promise<LatinRecording | null> {
+  if (!isSupabaseConfigured) return null;
+  const [prior, manifest] = await Promise.all([
+    metadata("course_audio_assets", "id", id, "storage_path").catch(() => undefined),
+    metadata("latin_audio_manifests", "asset_id", id, "groups").catch(() => undefined),
+  ]);
+  const legacy = [[prior?.storage_path]];
+  return validRecording(legacy) ? legacy : validRecording(manifest?.groups) ? manifest.groups : null;
+}
+function loadRecording(id: string) {
+  const cached = recordingCache.get(id);
+  if (cached && Date.now() - cached.checkedAt < checkAge) return cached.promise;
+  const promise = fetchCachedRecording(id);
+  recordingCache.set(id, { promise, checkedAt: Date.now() });
   return promise;
 }
-
+async function requestRecording(id: string, accessToken: string) {
+  const response = await fetch(`${supabaseUrl}/functions/v1/latin-audio`, {
+    method: "POST",
+    headers: { apikey: supabaseAnonKey!, Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ assetId: id }),
+  });
+  const data = await response.json().catch(() => ({})) as { error?: string; groups?: unknown };
+  if (!response.ok || !validRecording(data.groups)) {
+    throw new Error(typeof data.error === "string" ? data.error : "Couldn’t prepare the Medieval Latin recording.");
+  }
+  recordingCache.set(id, { promise: Promise.resolve(data.groups), checkedAt: Date.now() });
+  window.dispatchEvent(new CustomEvent(recordingReadyEvent, { detail: { id, groups: data.groups } }));
+  return data.groups;
+}
 function isTypingTarget(target: EventTarget | null) {
   return target instanceof HTMLElement && Boolean(target.closest("input, textarea, select, [contenteditable='true'], [role='textbox'], [role='listbox']"));
 }
 
-/**
- * Latin audio uses cached Medieval Latin MP3s when present. Vocabulary with
- * no cached recording can use the browser\'s speech engine on explicit Play/A.
- * It never calls the course-audio Edge Function or generates paid recordings.
- */
-export function MedievalLatinAudio({ assetId, label, spokenText }: { assetId: string; label: string; spokenText?: string }) {
-  const [asset, setAsset] = useState<CourseAudioAsset | null | undefined>(undefined);
+/** Only an explicit Play/A can synthesize, and only the signed-in owner can request it. */
+export function MedievalLatinAudio({ assetId, label }: { assetId: string; label: string }) {
+  const { session, isAdmin, loading } = useAuth();
+  const canGenerate = Boolean(isSupabaseConfigured && isAdmin && session?.access_token);
+  const [recording, setRecording] = useState<LatinRecording | null | undefined>(undefined);
+  const [generating, setGenerating] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const speechRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const [notice, setNotice] = useState("");
   const controlRef = useRef<HTMLDivElement | null>(null);
+  const playback = useRef<Playback | null>(null);
+  const prepared = useRef<{ path: string; audio: HTMLAudioElement } | null>(null);
+  const pending = useRef<object | null>(null);
+
+  function visible() {
+    return Boolean(controlRef.current && controlRef.current.closest(".flashcard-face")?.getAttribute("aria-hidden") !== "true");
+  }
+  function clearPlayback() {
+    const current = playback.current;
+    playback.current = null;
+    if (!current) return;
+    if (current.timer !== undefined) window.clearTimeout(current.timer);
+    if (current.current) {
+      current.current.onended = null;
+      current.current.onerror = null;
+      current.current.pause();
+    }
+  }
+  function playCurrent(queue: Playback) {
+    if (playback.current !== queue || !visible()) return;
+    if (!queue.current) {
+      const clip = queue.clips[queue.next];
+      if (!clip) { clearPlayback(); setPlaying(false); return; }
+      const ready = prepared.current;
+      const audio = ready?.path === clip.path ? ready.audio : preload(clip.path);
+      if (ready?.path === clip.path) prepared.current = null;
+      queue.current = audio;
+      audio.onended = () => {
+        if (playback.current !== queue) return;
+        queue.current = null;
+        queue.next++;
+        if (queue.next >= queue.clips.length) { clearPlayback(); setPlaying(false); return; }
+        if (!queue.paused) {
+          queue.timer = window.setTimeout(() => {
+            queue.timer = undefined;
+            playCurrent(queue);
+          }, clip.pauseAfter);
+        }
+      };
+      audio.onerror = () => {
+        if (playback.current !== queue) return;
+        clearPlayback();
+        setPlaying(false);
+        setNotice("The recording couldn’t play. Press A to try again.");
+      };
+    }
+    void queue.current.play().catch(() => {
+      if (playback.current !== queue || queue.paused) return;
+      queue.paused = true;
+      setPlaying(false);
+      setNotice("Recording ready. Press A again to play.");
+    });
+  }
+  function start(groups: LatinRecording) {
+    clearPlayback();
+    const clips = groups.flatMap(group => group.map((path, i) => ({
+      path, pauseAfter: i === group.length - 1 ? columnGap : formGap,
+    })));
+    const queue = { clips, next: 0, current: null, paused: false };
+    playback.current = queue;
+    setPlaying(true);
+    playCurrent(queue);
+  }
+  function toggle() {
+    if (!visible() || pending.current || recording === undefined) return;
+    setNotice("");
+    if (recording) {
+      const queue = playback.current;
+      if (!queue) { start(recording); return; }
+      queue.paused = !queue.paused;
+      setPlaying(!queue.paused);
+      if (queue.paused) {
+        if (queue.timer !== undefined) window.clearTimeout(queue.timer);
+        queue.timer = undefined;
+        queue.current?.pause();
+      } else {
+        playCurrent(queue);
+      }
+      return;
+    }
+    if (!canGenerate || !session?.access_token) return;
+    const request = {};
+    pending.current = request;
+    setGenerating(true);
+    // Another tab may have just prepared the clip; the server checks its cache before charging.
+    void requestRecording(assetId, session.access_token).then((groups) => {
+      if (pending.current !== request) return;
+      setRecording(groups);
+      if (visible()) start(groups);
+    }).catch((error: unknown) => {
+      if (pending.current === request) setNotice(error instanceof Error ? error.message : "Latin audio is unavailable.");
+    }).finally(() => {
+      if (pending.current !== request) return;
+      pending.current = null;
+      setGenerating(false);
+    });
+  }
 
   useEffect(() => {
     let active = true;
-    setAsset(undefined);
+    clearPlayback();
+    pending.current = null;
+    prepared.current = null;
+    setRecording(undefined);
+    setGenerating(false);
     setPlaying(false);
-    void loadCachedAsset(assetId).then((loaded) => { if (active) setAsset(loaded); });
-    return () => { active = false; };
+    setNotice("");
+    void loadRecording(assetId).then(groups => {
+      if (!active) return;
+      setRecording(groups);
+      if (groups?.[0]?.[0]) prepared.current = { path: groups[0][0], audio: preload(groups[0][0]) };
+    });
+    const onReady = (event: Event) => {
+      const ready = (event as CustomEvent<{ id: string; groups: LatinRecording }>).detail;
+      if (ready.id === assetId) setRecording(ready.groups);
+    };
+    window.addEventListener(recordingReadyEvent, onReady);
+    const face = controlRef.current?.closest(".flashcard-face");
+    const observer = face && new MutationObserver(() => {
+      if (face.getAttribute("aria-hidden") !== "true") return;
+      clearPlayback();
+      setPlaying(false);
+    });
+    if (face && observer) observer.observe(face, { attributes: true, attributeFilter: ["aria-hidden"] });
+    return () => {
+      active = false;
+      observer?.disconnect();
+      window.removeEventListener(recordingReadyEvent, onReady);
+      pending.current = null;
+      clearPlayback();
+      prepared.current = null;
+    };
   }, [assetId]);
 
-  // The question and answer faces each have their own player. A flip or
-  // card change stops either cached MP3 playback or local browser speech.
-  function stopBrowserSpeech() {
-    const utterance = speechRef.current;
-    if (!utterance) return;
-    speechRef.current = null;
-    if (activeBrowserLatinSpeech?.utterance === utterance) {
-      activeBrowserLatinSpeech = null;
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-    }
-    setPlaying(false);
-  }
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    const face = controlRef.current?.closest(".flashcard-face");
-    if (!face) return;
-    const observer = new MutationObserver(() => {
-      if (face.getAttribute("aria-hidden") === "true") {
-        audio?.pause();
-        stopBrowserSpeech();
-      }
-    });
-    observer.observe(face, { attributes: true, attributeFilter: ["aria-hidden"] });
-    return () => {
-      observer.disconnect();
-      audio?.pause();
-      stopBrowserSpeech();
-    };
-  }, [asset, spokenText]);
-
-  function togglePlayback() {
-    if (controlRef.current?.closest(".flashcard-face")?.getAttribute("aria-hidden") === "true") return;
-    const audio = audioRef.current;
-    if (audio) {
-      if (!audio.paused) { audio.pause(); return; }
-      if (audio.ended) audio.currentTime = 0;
-      void audio.play().catch(() => setPlaying(false));
-      return;
-    }
-
-    // Browser speech is a free fallback for vocabulary with no cached Latin
-    // recording. It never requests ElevenLabs generation or stores audio.
-    if (!spokenText || !("speechSynthesis" in window) ||
-        typeof SpeechSynthesisUtterance === "undefined") return;
-    if (speechRef.current) { stopBrowserSpeech(); return; }
-    activeBrowserLatinSpeech?.stop();
-
-    // Unicode macrons are great for study but can be read literally by
-    // platform voices. Remove only the diacritics from synthesized speech.
-    const speechWords = spokenText.normalize("NFD").replace(/\p{M}/gu, "");
-    const utterance = new SpeechSynthesisUtterance(speechWords);
-    utterance.lang = "la";
-    utterance.rate = 0.85;
-    const voices = window.speechSynthesis.getVoices();
-    const latinVoice = voices.find((voice) => /^la(?:-|_|$)/i.test(voice.lang)) ??
-      // When Latin is unavailable, Italian is often more intelligible for
-      // traditional Latin than the browser's default English voice. It remains
-      // an approximation of the site's normalized Medieval Latin system.
-      voices.find((voice) => /^it(?:-|_|$)/i.test(voice.lang));
-    if (latinVoice) {
-      utterance.voice = latinVoice;
-      utterance.lang = latinVoice.lang;
-    }
-    speechRef.current = utterance;
-
-    const finish = () => {
-      if (speechRef.current === utterance) speechRef.current = null;
-      if (activeBrowserLatinSpeech?.utterance === utterance) activeBrowserLatinSpeech = null;
-      setPlaying(false);
-    };
-    const stop = () => {
-      if (activeBrowserLatinSpeech?.utterance === utterance) {
-        window.speechSynthesis.cancel();
-      }
-      finish();
-    };
-    utterance.onstart = () => setPlaying(true);
-    utterance.onend = finish;
-    utterance.onerror = finish;
-    activeBrowserLatinSpeech = { utterance, stop };
-    setPlaying(true);
-    window.speechSynthesis.speak(utterance);
-  }
-
+  const available = recording !== undefined && (Boolean(recording) || canGenerate);
   useEffect(() => {
     function keydown(event: KeyboardEvent) {
-      if (event.key.toLowerCase() !== "a" || event.altKey || event.ctrlKey || event.metaKey || isTypingTarget(event.target)) return;
+      if (event.key.toLowerCase() !== "a" || event.repeat || event.altKey || event.ctrlKey || event.metaKey || isTypingTarget(event.target)) return;
       const control = controlRef.current;
       const face = control?.closest(".flashcard-face");
       const revealed = face?.closest(".flashcard-scene")?.getAttribute("data-answer-revealed") === "true";
-      if (!control || (!audioRef.current && !spokenText) ||
+      if (!control || !available ||
           !studyAudioShortcutAllowed({ faceHidden: face?.getAttribute("aria-hidden") === "true", revealed })) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      togglePlayback();
+      toggle();
     }
     window.addEventListener("keydown", keydown, true);
     return () => window.removeEventListener("keydown", keydown, true);
   });
 
-  const src = asset ? publicAudioUrl(asset) : "";
-  const browserSpeechAvailable = Boolean(spokenText && typeof window !== "undefined" &&
-    "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined");
-  if (!src && !browserSpeechAvailable) return null;
-
   const preventReservedStudyKeys = (event: { key: string; preventDefault: () => void }) => {
     if (event.key === " " || event.key === "Enter") event.preventDefault();
   };
-
-  return <div
-    ref={controlRef}
-    data-study-control="audio"
-    role="group"
-    aria-label={`${src ? "Medieval Latin audio" : "Approximate browser Latin pronunciation"} for ${label}`}
-    onClick={(event) => event.stopPropagation()}
-    onKeyDownCapture={preventReservedStudyKeys}
+  const action = generating ? "Recording…" : playing ? "Pause" : recording ? "Play" : "Record & play";
+  const status = notice || (recording === undefined || loading
+    ? "Checking for a Medieval Latin recording…"
+    : !recording && !canGenerate
+      ? session ? "No cached Medieval Latin recording for this card yet." : "No recording yet. Sign in as the site owner to record."
+      : !recording && !generating ? "First play creates and saves the recording." : "");
+  return <div ref={controlRef} data-study-control="audio" role="group" aria-label={`Medieval Latin audio for ${label}`}
+    onClick={event => event.stopPropagation()} onKeyDownCapture={preventReservedStudyKeys}
     onKeyUpCapture={preventReservedStudyKeys}
-    style={{ width: "100%", marginTop: "0.75rem", display: "flex", justifyContent: "center", alignItems: "center", position: "relative" }}
-  >
-    {src && <audio
-      ref={audioRef}
-      preload="auto"
-      src={src}
-      onPlay={() => setPlaying(true)}
-      onPause={() => setPlaying(false)}
-      onEnded={() => setPlaying(false)}
-      aria-hidden="true"
-      tabIndex={-1}
-      style={{ position: "absolute", width: 1, height: 1, opacity: 0, pointerEvents: "none" }}
-    />}
-    <button
-      type="button"
-      className="small-outline-button"
-      aria-keyshortcuts="A"
-      aria-label={`${playing ? "Pause" : "Play"} ${src ? "Medieval Latin recording" : "approximate browser Latin pronunciation"}. Keyboard shortcut A.`}
-      onClick={togglePlayback}
-    >
-      {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
-      A · {playing ? "Pause" : "Play"}
-    </button>
+    style={{ width: "100%", marginTop: "0.65rem", display: "grid", justifyItems: "center", gap: "0.2rem" }}>
+    {(available || generating) && <button type="button" className="small-outline-button" aria-keyshortcuts="A"
+      disabled={generating} aria-label={`${action} Medieval Latin audio. Keyboard shortcut A.`} onClick={toggle}>
+      {generating ? <LoaderCircle aria-hidden="true" /> : playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+      A · {action}
+    </button>}
+    {status && <small role="status" style={{ fontSize: "0.75rem" }}>{status}</small>}
   </div>;
 }

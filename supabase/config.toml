@@ -3,3 +3,6 @@ verify_jwt = false
 
 [functions.latin-lookup]
 verify_jwt = false
+
+[functions.latin-audio]
+verify_jwt = true

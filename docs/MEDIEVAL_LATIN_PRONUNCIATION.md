@@ -76,7 +76,7 @@ The current 24 active-indicative and 12 passive-indicative paradigm cards have s
 
 ## Paid-generation safeguard
 
-Latin study is cache-only until the user explicitly approves generation. The learner-facing Latin audio component checks for an existing cached MP3 and **does not call the generation Edge Function**. Dickinson vocabulary cards also offer on-demand local browser speech when a cached recording is unavailable. This fallback is approximate, and it neither calls ElevenLabs nor spends credits. The **A** key controls playback on whichever Latin card face is visible, matching the Greek study interaction. It reads complete spoken words even where a dictionary entry abbreviates adjective endings.
+Latin study preloads only cached recordings. A guest can play cached audio, but new synthesis requires an explicit Play click or A shortcut from the signed-in site administrator. No credit-consuming request is sent on mount, reveal, refresh, or card change. Existing Medieval Latin MP3s keep their original asset IDs and take precedence. No browser voice is substituted.
 
 The Edge Function also requires an explicit `allowGeneration: true` request before a missing or changed Latin asset may call ElevenLabs. This is intentionally separate from Greek's existing on-demand behavior. Do not add Latin IDs to an automatic prewarm workflow without explicit user approval.
 
@@ -94,3 +94,9 @@ The first sample should contain current paradigm forms plus common scholastic vo
 - `philosophia`, `intellectus`, `voluntas`, `ecclesia`, `iudicium`
 
 The grammar forms verify stress, morphology stripping, consonant doubling, diphthongs, and the four conjugations. The scholastic terms exercise the medieval consonant rules most relevant to theology and philosophy.
+
+## On-demand recordings
+
+The Edge Function accepts only known card IDs from a prepared pronunciation catalog. It verifies the caller’s session and site administrator membership, confirms the configured voice matches the saved Medieval Latin recording, and checks the shared cache before reserving a generation job. Public clients can read completed recording manifests but cannot create jobs or write clips. Reservations serialize generation and cap rolling 24-hour usage at 8,000 characters.
+
+New paradigms and vocabulary synthesize complete individual forms, save reusable clips on the backend, and play them in chart order with short pauses within a column and a longer pause between columns. The front of a forward chart stays silent; reverse study can play the chart on its visible question face. Participles read the example only, not the rule. Use the catalog build script when adding or changing canonical Latin cards.

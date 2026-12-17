@@ -27,25 +27,25 @@ describe("Latin vocabulary audio recall", () => {
     expect(front).toContain('source.direction === "forward"');
     expect(front).toContain('<MedievalLatinAudio assetId={card.id}');
     expect(back).toContain('<MedievalLatinAudio assetId={card.id}');
-    expect(page).toContain("latinVocabularySpokenForms(card.front, card.category ?? \"\")");
 
     const player = fs.readFileSync("src/features/latin/medieval-latin-audio.tsx", "utf8");
     expect(player).toContain('aria-keyshortcuts="A"');
-    expect(player).toContain('A · {playing ? "Pause" : "Play"}');
     expect(player).toContain('data-study-control="audio"');
-    expect(player).toContain("stopBrowserSpeech();");
-    expect(player).toContain('if (audio.ended) audio.currentTime = 0;');
-    expect(player).toContain("onKeyDownCapture={preventReservedStudyKeys}");
-    expect(player).toContain("new SpeechSynthesisUtterance(speechWords)");
-    expect(player).toContain("window.speechSynthesis.speak(utterance)");
+    expect(player).toContain('onKeyDownCapture={preventReservedStudyKeys}');
+    expect(player).not.toContain("speechSynthesis");
   });
 
-  it("never starts paid Latin audio generation or Greek prewarming", () => {
+  it("only requests generation from explicit playback, and never through Greek prewarming", () => {
     const player = fs.readFileSync("src/features/latin/medieval-latin-audio.tsx", "utf8");
     const workflow = fs.readFileSync(".github/workflows/prewarm-greek-audio.yml", "utf8");
-    expect(player).toContain("course_audio_assets");
+    const effect = player.slice(player.indexOf("  useEffect(() =>"), player.indexOf("  const available"));
+    const toggle = player.slice(player.indexOf("  function toggle()"), player.indexOf("  useEffect(() =>"));
+    expect(effect).toContain("loadRecording(assetId)");
+    expect(effect).not.toContain("requestRecording");
+    expect(toggle.indexOf("if (!canGenerate")).toBeLessThan(toggle.indexOf("requestRecording"));
+    expect(toggle.indexOf("if (recording)")).toBeLessThan(toggle.indexOf("requestRecording"));
+    expect(player).toContain("event.repeat");
+    expect(workflow).not.toContain("functions/v1/latin-audio");
     expect(player).not.toContain("/functions/v1/course-audio");
-    expect(workflow).not.toContain("latin-vocab");
-    expect(player).toContain('aria-label={`${src ? "Medieval Latin audio" : "Approximate browser Latin pronunciation"} for ${label}`}');
   });
 });

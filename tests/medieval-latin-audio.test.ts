@@ -44,10 +44,10 @@ describe("Medieval Latin paradigm audio integration", () => {
     }
   });
 
-  it("keeps the learner player cache-only until paid generation is explicitly approved", () => {
+  it("preserves direct playback for cached legacy recordings", () => {
     const player = fs.readFileSync("src/features/latin/medieval-latin-audio.tsx", "utf8");
     expect(player).toContain("course_audio_assets");
-    expect(player).toContain("course-audio/${encodedPath}");
+    expect(player).toContain("/storage/v1/object/public/course-audio/");
     expect(player).not.toContain("/functions/v1/course-audio");
 
     const table = fs.readFileSync("src/features/latin/latin-paradigm-table.tsx", "utf8");
