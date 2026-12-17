@@ -47,7 +47,7 @@ describe("Dickinson Latin headword presentation", () => {
     expect(formatDickinsonLatinHeadword("sum esse fuī futūrum", "Verb: Irregular"))
       .toBe("sum, esse, fuī, futūrum");
     expect(formatDickinsonLatinHeadword("ingredior -gredī -gressus sum:", "Verb: Deponent"))
-      .toBe("ingredior, -gredī, -gressus sum");
+      .toBe("ingredior, ingredī, ingressus sum");
     expect(formatDickinsonLatinHeadword("libet libēre libuit or libitum est", "Verb: Impersonal"))
       .toBe("libet, libēre, libuit or libitum est");
     expect(formatDickinsonLatinHeadword("inquam, inquis, inquit, inquiunt:", "Verb: Irregular"))
