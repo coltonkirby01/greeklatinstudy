@@ -6,7 +6,7 @@ import { isSupabaseConfigured, supabaseAnonKey, supabaseUrl } from "../../lib/su
 
 type LatinRecording = string[][];
 type Clip = { path: string; pauseAfter: number };
-type Playback = { clips: Clip[]; next: number; current: HTMLAudioElement | null; timer?: number; paused: boolean };
+type Playback = { clips: Clip[]; next: number; current: HTMLAudioElement | null; timer?: number; paused: boolean; complete: boolean; waiting: boolean };
 const checkAge = 2 * 60 * 1000;
 const recordingCache = new Map<string, { promise: Promise<LatinRecording | null>; checkedAt: number }>();
 const recordingReadyEvent = "latin-recording-ready";
@@ -57,20 +57,52 @@ function loadRecording(id: string) {
   recordingCache.set(id, { promise, checkedAt: Date.now() });
   return promise;
 }
-async function requestRecording(id: string, accessToken: string) {
+async function requestRecording(id: string, accessToken: string, progress: (clips: Clip[]) => void) {
   const response = await fetch(`${supabaseUrl}/functions/v1/latin-audio`, {
     method: "POST",
-    headers: { apikey: supabaseAnonKey!, Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    headers: { apikey: supabaseAnonKey!, Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json", Accept: "application/x-ndjson" },
     body: JSON.stringify({ assetId: id }),
   });
-  const data = await response.json().catch(() => ({})) as { error?: string; groups?: unknown };
-  if (!response.ok || !validRecording(data.groups)) {
-    throw new Error(typeof data.error === "string" ? data.error : "Couldn’t prepare the Medieval Latin recording.");
+  let groups: unknown;
+  if (response.ok && response.body && response.headers.get("Content-Type")?.includes("application/x-ndjson")) {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    function onLine(line: string) {
+      if (!line.trim()) return;
+      const event = JSON.parse(line) as {
+        type?: string; clips?: Array<{path?: unknown; columnEnd?: unknown}>;
+        groups?: unknown; error?: string;
+      };
+      if (event.type === "error") throw new Error(event.error || "Couldn’t finish the Latin recording.");
+      if (event.type === "ready") groups = event.groups;
+      if (event.type === "progress" && Array.isArray(event.clips) && event.clips.length <= 216) {
+        const clips = event.clips.map(clip => ({ path: clip.path, pauseAfter: clip.columnEnd === true ? columnGap : formGap }));
+        if (clips.every(clip => validRecording([[clip.path]]))) progress(clips as Clip[]);
+      }
+    }
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value, { stream: !done });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        lines.forEach(onLine);
+        if (done) { onLine(buffer); break; }
+      }
+    } finally { reader.releaseLock(); }
+  } else {
+    const data = await response.json().catch(() => ({})) as { error?: string; groups?: unknown };
+    if (!response.ok) throw new Error(typeof data.error === "string" ? data.error : "Couldn’t prepare the Medieval Latin recording.");
+    groups = data.groups;
   }
-  recordingCache.set(id, { promise: Promise.resolve(data.groups), checkedAt: Date.now() });
-  window.dispatchEvent(new CustomEvent(recordingReadyEvent, { detail: { id, groups: data.groups } }));
-  return data.groups;
+  if (!validRecording(groups)) throw new Error("Couldn’t finish the Medieval Latin recording.");
+  const savedGroups = groups;
+  recordingCache.set(id, { promise: Promise.resolve(savedGroups), checkedAt: Date.now() });
+  window.dispatchEvent(new CustomEvent(recordingReadyEvent, { detail: { id, groups: savedGroups } }));
+  return savedGroups;
 }
+
 function isTypingTarget(target: EventTarget | null) {
   return target instanceof HTMLElement && Boolean(target.closest("input, textarea, select, [contenteditable='true'], [role='textbox'], [role='listbox']"));
 }
@@ -106,7 +138,11 @@ export function MedievalLatinAudio({ assetId, label }: { assetId: string; label:
     if (playback.current !== queue || !visible()) return;
     if (!queue.current) {
       const clip = queue.clips[queue.next];
-      if (!clip) { clearPlayback(); setPlaying(false); return; }
+      if (!clip) {
+        if (!queue.complete) { queue.waiting = true; return; }
+        clearPlayback(); setPlaying(false); return;
+      }
+      queue.waiting = false;
       const ready = prepared.current;
       const audio = ready?.path === clip.path ? ready.audio : preload(clip.path);
       if (ready?.path === clip.path) prepared.current = null;
@@ -115,7 +151,7 @@ export function MedievalLatinAudio({ assetId, label }: { assetId: string; label:
         if (playback.current !== queue) return;
         queue.current = null;
         queue.next++;
-        if (queue.next >= queue.clips.length) { clearPlayback(); setPlaying(false); return; }
+        if (queue.complete && queue.next >= queue.clips.length) { clearPlayback(); setPlaying(false); return; }
         if (!queue.paused) {
           queue.timer = window.setTimeout(() => {
             queue.timer = undefined;
@@ -137,22 +173,31 @@ export function MedievalLatinAudio({ assetId, label }: { assetId: string; label:
       setNotice("Recording ready. Press A again to play.");
     });
   }
-  function start(groups: LatinRecording) {
+  function startClips(clips: Clip[], complete: boolean) {
     clearPlayback();
-    const clips = groups.flatMap(group => group.map((path, i) => ({
-      path, pauseAfter: i === group.length - 1 ? columnGap : formGap,
-    })));
-    const queue = { clips, next: 0, current: null, paused: false };
+    const queue = { clips, next: 0, current: null, paused: false, complete, waiting: false };
     playback.current = queue;
     setPlaying(true);
     playCurrent(queue);
   }
+  function playable(groups: LatinRecording) {
+    return groups.flatMap(group => group.map((path, i) => ({
+      path, pauseAfter: i === group.length - 1 ? columnGap : formGap,
+    })));
+  }
+  function appendClips(clips: Clip[], complete: boolean) {
+    if (!visible()) return;
+    const queue = playback.current;
+    if (!queue) { startClips(clips, complete); return; }
+    queue.clips = clips;
+    queue.complete = complete;
+    if (queue.waiting && !queue.paused) playCurrent(queue);
+  }
   function toggle() {
-    if (!visible() || pending.current || recording === undefined) return;
+    if (!visible() || recording === undefined) return;
     setNotice("");
-    if (recording) {
-      const queue = playback.current;
-      if (!queue) { start(recording); return; }
+    const queue = playback.current;
+    if (queue) {
       queue.paused = !queue.paused;
       setPlaying(!queue.paused);
       if (queue.paused) {
@@ -164,17 +209,23 @@ export function MedievalLatinAudio({ assetId, label }: { assetId: string; label:
       }
       return;
     }
-    if (!canGenerate || !session?.access_token) return;
+    if (recording) { startClips(playable(recording), true); return; }
+    if (pending.current || !canGenerate || !session?.access_token) return;
     const request = {};
     pending.current = request;
     setGenerating(true);
-    // Another tab may have just prepared the clip; the server checks its cache before charging.
-    void requestRecording(assetId, session.access_token).then((groups) => {
+    // A finished clip can start while later forms are still being recorded.
+    void requestRecording(assetId, session.access_token, clips => {
+      if (pending.current === request) appendClips(clips, false);
+    }).then((groups) => {
       if (pending.current !== request) return;
       setRecording(groups);
-      if (visible()) start(groups);
+      appendClips(playable(groups), true);
     }).catch((error: unknown) => {
-      if (pending.current === request) setNotice(error instanceof Error ? error.message : "Latin audio is unavailable.");
+      if (pending.current !== request) return;
+      clearPlayback();
+      setPlaying(false);
+      setNotice(error instanceof Error ? error.message : "Latin audio is unavailable.");
     }).finally(() => {
       if (pending.current !== request) return;
       pending.current = null;
@@ -238,7 +289,7 @@ export function MedievalLatinAudio({ assetId, label }: { assetId: string; label:
   const preventReservedStudyKeys = (event: { key: string; preventDefault: () => void }) => {
     if (event.key === " " || event.key === "Enter") event.preventDefault();
   };
-  const action = generating ? "Recording…" : playing ? "Pause" : recording ? "Play" : "Record & play";
+  const action = playing ? "Pause" : playback.current ? "Play" : generating ? "Recording…" : recording ? "Play" : "Record & play";
   const status = notice || (recording === undefined || loading
     ? "Checking for a Medieval Latin recording…"
     : !recording && !canGenerate
@@ -249,8 +300,8 @@ export function MedievalLatinAudio({ assetId, label }: { assetId: string; label:
     onKeyUpCapture={preventReservedStudyKeys}
     style={{ width: "100%", marginTop: "0.65rem", display: "grid", justifyItems: "center", gap: "0.2rem" }}>
     {(available || generating) && <button type="button" className="small-outline-button" aria-keyshortcuts="A"
-      disabled={generating} aria-label={`${action} Medieval Latin audio. Keyboard shortcut A.`} onClick={toggle}>
-      {generating ? <LoaderCircle aria-hidden="true" /> : playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
+      disabled={generating && !playback.current} aria-label={`${action} Medieval Latin audio. Keyboard shortcut A.`} onClick={toggle}>
+      {playing ? <Pause aria-hidden="true" /> : generating && !playback.current ? <LoaderCircle aria-hidden="true" /> : <Play aria-hidden="true" />}
       A · {action}
     </button>}
     {status && <small role="status" style={{ fontSize: "0.75rem" }}>{status}</small>}

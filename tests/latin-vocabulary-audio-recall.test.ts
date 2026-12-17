@@ -42,7 +42,7 @@ describe("Latin vocabulary audio recall", () => {
     const toggle = player.slice(player.indexOf("  function toggle()"), player.indexOf("  useEffect(() =>"));
     expect(effect).toContain("loadRecording(assetId)");
     expect(effect).not.toContain("requestRecording");
-    expect(toggle.indexOf("if (!canGenerate")).toBeLessThan(toggle.indexOf("requestRecording"));
+    expect(toggle.indexOf("!canGenerate")).toBeLessThan(toggle.indexOf("requestRecording"));
     expect(toggle.indexOf("if (recording)")).toBeLessThan(toggle.indexOf("requestRecording"));
     expect(player).toContain("event.repeat");
     expect(workflow).not.toContain("functions/v1/latin-audio");

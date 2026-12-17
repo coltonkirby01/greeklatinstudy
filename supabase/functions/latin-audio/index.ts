@@ -12,6 +12,12 @@ const json = (payload: unknown, status = 200) => new Response(JSON.stringify(pay
 });
 type Manifest = { groups: string[][] };
 type Clip = { digest: string; path: string; text: string };
+type Progress = { path: string; columnEnd: boolean };
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
+
+class ProviderBusy extends Error {}
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
 
 function configuredKey(bag: string, legacy: string): string | undefined {
   try {
@@ -81,11 +87,12 @@ Deno.serve(async request => {
     try { data = JSON.parse(text); } catch { return json({ error: "Invalid Latin card request." }, 400); }
     const id = data?.assetId;
     if (typeof id !== "string" || !Object.hasOwn(cards, id)) return json({ error: "This card has no prepared Latin pronunciation." }, 404);
-    const existing = (await cached(id))[0];
-    if (existing) return json(existing);
-
-    const savedRecording = (await db<{ storage_path: string }[]>(`course_audio_assets?id=${eq(id)}&storage_path=not.is.null&select=storage_path&limit=1`))[0];
+    const [[existing], [savedRecording]] = await Promise.all([
+      cached(id),
+      db<{ storage_path: string }[]>(`course_audio_assets?id=${eq(id)}&storage_path=not.is.null&select=storage_path&limit=1`),
+    ]);
     if (savedRecording) return json({ groups: [[savedRecording.storage_path]] });
+    if (existing) return json(existing);
 
     const key = Deno.env.get("ELEVENLABS_API_KEY")?.trim();
     // The recordings identify the exact previously approved voice, even if the
@@ -111,6 +118,15 @@ Deno.serve(async request => {
     }
     const registered = await findExistingClips();
     const missing = clipEntries.filter(clip => !registered.has(clip.digest));
+    const groups = cards[id].map(group => group.map(phrase => clipByText.get(phrase)!.path));
+    async function storeManifest() {
+      await db("latin_audio_manifests?on_conflict=asset_id", {
+        method: "POST", headers: { Prefer: "resolution=ignore-duplicates" },
+        body: JSON.stringify({ asset_id: id, groups, engine: recordedEngine }),
+      });
+      return { groups };
+    }
+    if (!missing.length) return json(await storeManifest());
     const characters = missing.reduce((total, clip) => total + [...clip.text].length, 0);
     const claim = await db<{ status: string; id?: string }>("rpc/claim_latin_audio", {
       method: "POST", body: JSON.stringify({ p_asset_id: id, p_characters: characters }),
@@ -140,7 +156,11 @@ Deno.serve(async request => {
           body: JSON.stringify({ model_id: model, text: clip.text }),
           signal: AbortSignal.timeout(28000),
         });
-        if (!response.ok || !response.headers.get("Content-Type")?.includes("audio/")) throw new Error("Latin voice provider unavailable.");
+        if (response.status === 429) throw new ProviderBusy("Latin voice provider was busy.");
+        if (!response.ok || !response.headers.get("Content-Type")?.includes("audio/")) {
+          console.warn("Latin voice provider rejected request:", response.status);
+          throw new Error("Latin voice provider unavailable.");
+        }
         const audio = await response.arrayBuffer();
         if (!audio.byteLength) throw new Error("Empty Latin recording.");
         const uploaded = await fetch(`${clipUrl}/course-audio/${clip.path}`, {
@@ -155,18 +175,84 @@ Deno.serve(async request => {
         body: JSON.stringify({ digest: clip.digest, storage_path: clip.path }),
       });
     }
-    // Bounded batches keep form clips complete without an unbounded burst.
-    for (let i = 0; i < unresolved.length; i += 3) {
-      const batch = await Promise.allSettled(unresolved.slice(i, i + 3).map(generate));
-      if (batch.some(entry => entry.status === "rejected")) throw new Error("One or more Latin forms could not be recorded.");
+    const order = cards[id].flatMap(group => group.map((phrase, index) => ({
+      clip: clipByText.get(phrase)!, columnEnd: index === group.length - 1,
+    })));
+    async function complete(emit?: (prefix: Progress[]) => void) {
+      let sent = 0;
+      function publishReady() {
+        let end = sent;
+        while (end < order.length && current.has(order[end].clip.digest)) end++;
+        if (end > sent) {
+          sent = end;
+          emit?.(order.slice(0, end).map(({ clip, columnEnd }) => ({ path: clip.path, columnEnd })));
+        }
+      }
+      publishReady();
+      // Start the next form as soon as a worker finishes. Two workers avoid
+      // many plan concurrency rejections; send playable forms in card order.
+      const busy: Clip[] = [];
+      const failures: unknown[] = [];
+      let next = 0;
+      async function worker() {
+        while (next < unresolved.length) {
+          const clip = unresolved[next++];
+          try {
+            await generate(clip);
+            current.add(clip.digest);
+            publishReady();
+          } catch (error) {
+            if (error instanceof ProviderBusy) busy.push(clip);
+            else failures.push(error);
+          }
+        }
+      }
+      await Promise.all([worker(), worker()]);
+      // Retry only explicit 429 rejections. An ambiguous timeout may have been
+      // billed, so never automatically retry it.
+      for (const clip of busy) {
+        try {
+          await wait(400);
+          await generate(clip);
+          current.add(clip.digest);
+          publishReady();
+        } catch (error) { failures.push(error); }
+      }
+      if (failures.length) throw new Error("One or more Latin forms could not be recorded.");
+      const result = await storeManifest();
+      await finish("done");
+      return result;
     }
-    const groups = cards[id].map(group => group.map(phrase => clipByText.get(phrase)!.path));
-    await db("latin_audio_manifests?on_conflict=asset_id", {
-      method: "POST", headers: { Prefer: "resolution=ignore-duplicates" },
-      body: JSON.stringify({ asset_id: id, groups, engine: recordedEngine }),
+
+    if (!(request.headers.get("accept") ?? "").includes("application/x-ndjson")) {
+      return json(await complete());
+    }
+    const encoder = new TextEncoder();
+    let closed = false;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        function send(event: unknown) {
+          if (!closed) controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+        }
+        const task = (async () => {
+          try {
+            send({ type: "begin" });
+            const result = await complete(clips => send({ type: "progress", clips }));
+            send({ type: "ready", ...result });
+          } catch {
+            if (job) await finish("failed").catch(() => undefined);
+            send({ type: "error", error: "Couldn’t finish this Latin recording. Any completed forms were kept. Press A to retry." });
+          } finally {
+            if (!closed) controller.close();
+          }
+        })();
+        if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(task);
+      },
+      cancel() { closed = true; },
     });
-    await finish("done");
-    return json({ groups });
+    return new Response(body, {
+      headers: { ...cors, "Content-Type": "application/x-ndjson", "Cache-Control": "no-store, no-transform" },
+    });
   } catch {
     if (job) await finish("failed").catch(() => undefined);
     return json({ error: "Couldn’t finish this Latin recording. Any completed forms were kept. Press A to retry." }, 502);

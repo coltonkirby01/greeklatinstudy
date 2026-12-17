@@ -74,3 +74,19 @@ it("generates full forms only on the owner request, then reuses the shared manif
   expect(await again.json()).toEqual(m);
   expect(f.produced).toHaveLength(6);
 });
+
+it("streams playable forms before the final saved manifest", async ()=>{
+  const f=await install("owned");
+  const response=await f.handler(new Request("https://example.test", {
+    method:"POST", headers:{Authorization:"Bearer fixture",Accept:"application/x-ndjson"},
+    body:JSON.stringify({assetId:asset}),
+  }));
+  expect(response.headers.get("Content-Type")).toBe("application/x-ndjson");
+  const events=(await response.text()).trim().split("\n").map(line=>JSON.parse(line));
+  expect(events[0]).toMatchObject({type:"begin"});
+  expect(events[1].type).toBe("progress");
+  expect(events[1].clips.length).toBeLessThan(6);
+  expect(events.at(-2)).toMatchObject({type:"progress",clips:new Array(6).fill(expect.objectContaining({path:expect.stringMatching(/\.mp3$/)}))});
+  expect(events.at(-1).type).toBe("ready");
+  expect(f.produced).toHaveLength(6);
+});
