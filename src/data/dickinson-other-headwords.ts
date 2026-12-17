@@ -18,12 +18,16 @@ const SPECIAL_FORMS: Readonly<Record<string, string>> = {
   "necesse (indecl. adj.)": "necesse",
   "adversus (-um)": "adversus, adversum",
   "senex -is": "senex, senis",
+  "sanguis -inis": "sanguis, sanguinis",
+  "tempestas -tātis": "tempestas, tempestātis",
   "tenebrae -brārum": "tenebrae, tenebrārum",
 };
 
 function fullNounGenitive(nominative: string, shortened: string): string {
   if (!shortened.startsWith("-")) return shortened;
   const suffix = shortened.slice(1);
+  const exact = SPECIAL_FORMS[nominative + " " + shortened];
+  if (exact) return exact.split(", ").slice(1).join(", ");
 
   if (shortened === "-brārum" && nominative === "tenebrae") return "tenebrārum";
   if (shortened === "-is" && nominative === "senex") return "senis";
@@ -46,7 +50,7 @@ function fullNounGenitive(nominative: string, shortened: string): string {
   if (suffix === "ōnis" && nominative.endsWith("ō")) return nominative.slice(0, -1) + suffix;
   if (suffix === "īnis" && nominative.endsWith("ō")) return nominative.slice(0, -1) + suffix;
   if (suffix === "inis") {
-    if (nominative.endsWith("ō")) return nominative.slice(0, -1) + suffix;
+    if (nominative.endsWith("ō") || nominative.endsWith("o")) return nominative.slice(0, -1) + suffix;
     if (nominative.endsWith("en")) return nominative.slice(0, -2) + suffix;
   }
   if (suffix === "minis" && nominative.endsWith("men")) return nominative.slice(0, -3) + suffix;
