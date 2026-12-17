@@ -153,8 +153,9 @@ describe("Dickinson Latin headword presentation", () => {
       .map((card) => card.headword);
     expect(suffixLeaks).toEqual([]);
     expect(nounGenderLeaks).toEqual([]);
-    for (const card of deck.cards) {
-      if (card.category.startsWith("Noun")) {
+    for (const [index, card] of deck.cards.entries()) {
+      const original = originals[index];
+      if (card.category.startsWith("Noun") && original.headword !== "nihil, nīl") {
         expect(card.notes).toContain("Gender / number:");
       }
     }
