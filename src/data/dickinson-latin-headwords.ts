@@ -1,4 +1,5 @@
 import { DICKINSON_EXPANDED_VERBS } from "./dickinson-expanded-verbs";
+import { formatDickinsonOtherHeadword } from "./dickinson-other-headwords";
 
 /**
  * Format Dickinson headwords for study without modifying the published CSV or
@@ -69,23 +70,5 @@ export function formatDickinsonLatinHeadword(headword: string, partOfSpeech: str
     return punctuateVerbParts(original);
   }
 
-  // Adjectives and pronouns list distinct inflected forms, not ordinary prose.
-  if (partOfSpeech.startsWith("Adjective") || partOfSpeech.startsWith("Pronoun")) {
-    return original.includes(", ") ? original : original.split(/\s+/).join(", ");
-  }
-
-  // Retain gender, number, and dictionary labels with the noun's genitive.
-  // Handle entries pairing two distinct nouns with a semicolon.
-  if (partOfSpeech.startsWith("Noun")) {
-    return original.split(/;\s*/).map((group) =>
-      group.replace(/^(\S+)\s+(\S+)/, "$1, $2")
-    ).join("; ");
-  }
-
-  // Multiple spellings of the same preposition are separate alternatives.
-  if (partOfSpeech.startsWith("Preposition")) {
-    return original.includes(", ") ? original : original.split(/\s+/).join(", ");
-  }
-
-  return original;
+  return formatDickinsonOtherHeadword(original, partOfSpeech);
 }
