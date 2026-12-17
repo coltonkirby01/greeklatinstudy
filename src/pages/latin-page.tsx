@@ -11,6 +11,8 @@ import { loadLatinPassiveSubjunctiveParadigmsDeck } from "../data/latin-passive-
 import { loadLatinParticiplesDeck } from "../data/latin-participles";
 import { useAuth } from "../features/auth/auth-context";
 import { LatinParadigmTable } from "../features/latin/latin-paradigm-table";
+import { MedievalLatinAudio } from "../features/latin/medieval-latin-audio";
+import { latinVocabularySpokenForms } from "../data/dickinson-latin-speech";
 import { TranslationVocabDeckFilter, useTranslationVocabStudy } from "../features/translation/translation-vocab-study";
 import { useCardExclusions } from "../features/study/card-exclusions";
 import { loadLatinFilterPreferences, saveLatinFilterPreferences, type LatinMaterial } from "../features/study/filter-preferences";
@@ -1075,7 +1077,12 @@ function LatinWorkspacePage({workspace, storage, controls}: {workspace:StudyWork
               if (source.direction === "reverse") return <span className="henle-chart-face"><span className="chart-instruction">Identify this paradigm.</span><LatinParadigmTable card={card} revealed /></span>;
               return <span className="henle-chart-face"><strong className="henle-card-title">{card.front}</strong><span className="chart-instruction">Reconstruct the complete paradigm from memory.</span><LatinParadigmTable card={card} revealed={false} /></span>;
             }
-            return <span className={source.direction === "forward" ? "latin-front" : "study-prompt reverse-text-prompt"}>{copy.prompt}</span>;
+            return <>
+              <span className={source.direction === "forward" ? "latin-front" : "study-prompt reverse-text-prompt"}>{copy.prompt}</span>
+              {source.deck.id === vocabularyDeck.id && source.direction === "forward" &&
+                <MedievalLatinAudio assetId={card.id} label={card.front}
+                  spokenText={latinVocabularySpokenForms(card.front, card.category ?? "")} />}
+            </>;
           }}
           renderBack={(card, copy, source) => {
             if (source.deck.id === participlesDeck?.id) {
@@ -1110,7 +1117,11 @@ function LatinWorkspacePage({workspace, storage, controls}: {workspace:StudyWork
             }
             return <>
               {source.deck.id === vocabularyDeck.id && Number.isInteger(card.rank) && <span className="dickinson-rank-badge" aria-label={`Dickinson frequency rank ${card.rank}`}>#{card.rank}</span>}
-              <span className="answer-block"><strong className={source.direction === "reverse" ? "latin-front compact-latin" : "study-answer"}>{copy.answer}</strong>{card.notes && <span className="answer-notes">{card.notes}</span>}</span>
+              <span className="answer-block"><strong className={source.direction === "reverse" ? "latin-front compact-latin" : "study-answer"}>{copy.answer}</strong>{card.notes && <span className="answer-notes">{card.notes}</span>}
+                {source.deck.id === vocabularyDeck.id &&
+                  <MedievalLatinAudio assetId={card.id} label={card.front}
+                    spokenText={latinVocabularySpokenForms(card.front, card.category ?? "")} />}
+              </span>
             </>;
           }}
         /></SelectedCardsProvider>
