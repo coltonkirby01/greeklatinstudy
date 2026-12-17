@@ -9,7 +9,7 @@ const catalogKey = (language: StudyLanguage, owner: string) => `greeklatinstudy:
 export const workspaceScope = (workspace: StudyWorkspace) => workspace.id === "legacy" ? undefined : workspace.id;
 export function workspaceStorage(language: StudyLanguage, owner: string, id: string, target?: WorkspaceStorage): WorkspaceStorage {
   const storage = target ?? localStorage;
-  const scoped = (key: string) => id === "legacy" && language !== "philosophy" ? key : `${catalogKey(language, owner)}:${id}:${key}`;
+  const scoped = (key: string) => id === "legacy" && (language === "greek" || language === "latin") ? key : `${catalogKey(language, owner)}:${id}:${key}`;
   return { getItem: key => storage.getItem(scoped(key)), setItem: (key, value) => storage.setItem(scoped(key), value) };
 }
 function settingKeys(language: StudyLanguage) {
@@ -23,7 +23,7 @@ function settingKeys(language: StudyLanguage) {
 }
 export function seedWorkspace(language: StudyLanguage, source: WorkspaceStorage | null, destination: WorkspaceStorage) {
   const keys = settingKeys(language);
-  const empty = [language === "philosophy" ? '"core"' : language === "greek" ? "[]" : JSON.stringify({materials: [], vocabularyParts: null, paradigmCards: null}), JSON.stringify({direction:"forward", reviewMode:"adaptive", adaptiveStrength:2}), "[]", "false", "false"];
+  const empty = [language === "philosophy" || language === "litr485" ? '"core"' : language === "greek" ? "[]" : JSON.stringify({materials: [], vocabularyParts: null, paradigmCards: null}), JSON.stringify({direction:"forward", reviewMode:"adaptive", adaptiveStrength:2}), "[]", "false", "false"];
   keys.forEach((key, i) => destination.setItem(key, source?.getItem(key) ?? empty[i]));
 }
 export function parseWorkspaces(value: unknown): StudyWorkspace[] {
