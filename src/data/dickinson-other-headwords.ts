@@ -13,6 +13,10 @@ const SPECIAL_FORMS: Readonly<Record<string, string>> = {
   "volucer -cris -cre": "volucer, volucris, volucre",
   "prīnceps -cipis": "prīnceps, prīncipis",
   "fēlīx -īcis": "fēlīx, fēlīcis",
+  "vōs": "vōs, vestrum/vestrī, vōbīs, vōs",
+  "sui sibi sē/sēsē": "suī, sibi, sē/sēsē",
+  "ne (enclitic)": "-ne",
+  "tālis tāle": "tālis, -e",
   "aliquis -quae -quod": "aliquis, aliquae, aliquod",
   "mīlle (pl.) mīlia": "mīlle, mīlia",
   "necesse (indecl. adj.)": "necesse",
@@ -28,6 +32,23 @@ const SPECIAL_FORMS: Readonly<Record<string, string>> = {
   "tempestas -tātis": "tempestas, tempestātis",
   "tenebrae -brārum": "tenebrae, tenebrārum",
 };
+
+// The original Dickinson categories and headwords stay in the source CSV.
+// These few display classifications follow the construction on the card
+// (Allen & Greenough, Personal / Possessive Pronouns and Adverbs).
+const DISPLAY_PARTS: Readonly<Record<string, string>> = {
+  "vōs": "Pronoun",
+  "uterque utraque utrumque": "Pronoun",
+  "quā": "Adverb",
+  "meus -a -um": "Adjective: 1st and 2nd Declension",
+  "noster nostra nostrum": "Adjective: 1st and 2nd Declension",
+  "quālis -e": "Adjective: 3rd Declension",
+  "quantus -a -um": "Adjective: 1st and 2nd Declension",
+};
+
+export function dickinsonDisplayPartOfSpeech(headword: string, sourcePart: string) {
+  return DISPLAY_PARTS[headword.trim()] ?? sourcePart;
+}
 
 function fullNounGenitive(nominative: string, shortened: string): string {
   if (!shortened.startsWith("-")) return shortened;
@@ -137,15 +158,21 @@ function formatPronoun(headword: string): string {
 
 export function formatDickinsonOtherHeadword(headword: string, partOfSpeech: string): string {
   const original = headword.trim();
-  if (partOfSpeech.startsWith("Noun")) return nounGroups(original).map((group) => group.forms).join("; ");
-  if (partOfSpeech.startsWith("Adjective")) return formatAdjective(original);
-  if (partOfSpeech.startsWith("Pronoun")) return formatPronoun(original);
-  if (partOfSpeech.startsWith("Preposition")) return original.includes(", ") ? original : original.split(/\s+/).join(", ");
-  return SPECIAL_FORMS[original] ?? original;
+  const displayPart = dickinsonDisplayPartOfSpeech(original, partOfSpeech);
+  const exact = SPECIAL_FORMS[original];
+  if (exact && !displayPart.startsWith("Noun")) return exact;
+  if (displayPart.startsWith("Noun")) return nounGroups(original).map((group) => group.forms).join("; ");
+  if (displayPart.startsWith("Adjective")) return formatAdjective(original);
+  if (displayPart.startsWith("Pronoun")) return formatPronoun(original);
+  const cleaned = original.replace(/:\s*$/u, "");
+  if (displayPart === "Preposition") return cleaned.includes(", ") ? cleaned : cleaned.split(/\s+/).join(", ");
+  if (displayPart === "Adverb" || displayPart === "Conjunction") return cleaned.replace(/\s+or\s+/gu, ", ");
+  return cleaned;
 }
 
 export function dickinsonNounGenderNote(headword: string, partOfSpeech: string): string | undefined {
   if (!partOfSpeech.startsWith("Noun")) return undefined;
+  if (headword === "nihil, nīl") return "Gender / number: neuter, indeclinable";
   const labels = nounGroups(headword).map((group) => group.label).filter(Boolean);
   return labels.length ? "Gender / number: " + labels.join("; ") : undefined;
 }
@@ -153,5 +180,7 @@ export function dickinsonNounGenderNote(headword: string, partOfSpeech: string):
 export function dickinsonOtherGrammarNote(headword: string, partOfSpeech: string): string | undefined {
   if (partOfSpeech === "Adjective: Indeclinable" && headword.includes("indecl.")) return "Indeclinable adjective";
   if (headword === "mīlle (pl.) mīlia") return "mīlia: plural";
+  if (headword === "ne (enclitic)") return "Enclitic question particle";
+  if (headword === "vīs f.") return "Irregular: accusative vim, ablative vī; plural vīrēs.";
   return undefined;
 }

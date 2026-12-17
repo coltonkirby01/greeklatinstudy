@@ -49,7 +49,7 @@ describe("Dickinson Latin headword presentation", () => {
     expect(formatDickinsonLatinHeadword("ingredior -gredī -gressus sum:", "Verb: Deponent"))
       .toBe("ingredior, ingredī, ingressus sum");
     expect(formatDickinsonLatinHeadword("libet libēre libuit or libitum est", "Verb: Impersonal"))
-      .toBe("libet, libēre, libuit or libitum est");
+      .toBe("libet, libēre, libuit / libitum est");
     expect(formatDickinsonLatinHeadword("inquam, inquis, inquit, inquiunt:", "Verb: Irregular"))
       .toBe("inquam, inquis, inquit, inquiunt");
     expect(formatDickinsonLatinHeadword("pāreō pārēre pāruī", "Verb: 2nd Conjugation"))
@@ -174,10 +174,27 @@ describe("Dickinson Latin headword presentation", () => {
     }
     for (const [index, card] of deck.cards.entries()) {
       const original = originals[index];
-      if (card.category.startsWith("Noun") && original.headword !== "nihil, nīl") {
+      if (card.category.startsWith("Noun")) {
         expect(card.notes).toContain("Gender / number:");
       }
     }
+    const at = (rank: number) => deck.cards.find(card => card.rank === rank)!;
+    expect(at(130)).toMatchObject({
+      front: "vōs, vestrum/vestrī, vōbīs, vōs", category: "Pronoun",
+      metadata: { sourcePartOfSpeech: "Adjective: 1st and 2nd Declension" },
+    });
+    expect(at(243)).toMatchObject({ front: "uterque, utraque, utrumque", category: "Pronoun" });
+    expect(at(336)).toMatchObject({ front: "quā", category: "Adverb" });
+    expect(at(41)).toMatchObject({ front: "meus, -a, -um", category: "Adjective: 1st and 2nd Declension" });
+    expect(at(52)).toMatchObject({ front: "noster, nostra, nostrum", category: "Adjective: 1st and 2nd Declension" });
+    expect(at(203).front).toBe("tālis, -e");
+    expect(at(56).front).toBe("tum, tunc");
+    expect(at(61).front).toBe("nam, namque");
+    expect(at(115).notes).toContain("accusative vim, ablative vī; plural vīrēs");
+    expect(at(238).front).toBe("-ne");
+    expect(at(238).notes).toContain("Enclitic question particle");
+    expect(deck.cards.every(card => !card.front.endsWith(":") && !/\sor\s/u.test(card.front))).toBe(true);
+    expect(deck.cards.map(card => card.reverseFront)).toEqual(deck.cards.map(card => card.back));
     const abbreviated = originals.filter((card) => card.partOfSpeech.startsWith("Verb") &&
       card.headword.trim().split(/\s+/).length === 2);
     expect(abbreviated).toHaveLength(55);

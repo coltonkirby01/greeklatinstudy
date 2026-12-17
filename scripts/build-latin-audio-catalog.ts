@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { latinRowsToCards, parseCsv } from "../src/data/builtin-decks";
 import { formatDickinsonLatinHeadword } from "../src/data/dickinson-latin-headwords";
+import { dickinsonDisplayPartOfSpeech } from "../src/data/dickinson-other-headwords";
 import { latinVocabularySpokenForms } from "../src/data/dickinson-latin-speech";
 import { latinExampleSpokenText, latinParadigmSpokenText } from "../src/features/latin/latin-paradigm-speech";
 import { latinToElevenLabsIpa } from "../supabase/functions/course-audio/medieval-latin-ipa";
@@ -11,8 +12,9 @@ function ipaGroups(text: string) {
 
 const catalog: Record<string, string[][]> = {};
 for (const card of latinRowsToCards(parseCsv(readFileSync("public/data/dickinson-latin-core.csv", "utf8")))) {
-  const shown = formatDickinsonLatinHeadword(card.headword, card.partOfSpeech);
-  catalog[card.id] = ipaGroups(latinVocabularySpokenForms(shown, card.partOfSpeech));
+  const part = dickinsonDisplayPartOfSpeech(card.headword, card.partOfSpeech);
+  const shown = formatDickinsonLatinHeadword(card.headword, part);
+  catalog[card.id] = ipaGroups(latinVocabularySpokenForms(shown, part));
 }
 for (const file of readdirSync("public/data").filter(file => /^latin-.*-paradigms\.json$/u.test(file)).sort()) {
   for (const card of JSON.parse(readFileSync(`public/data/${file}`, "utf8"))) {

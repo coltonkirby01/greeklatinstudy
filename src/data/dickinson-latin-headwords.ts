@@ -20,7 +20,7 @@ function punctuateVerbParts(headword: string): string {
     if ((word === "sum" || word === "est") && parts.length) {
       parts[parts.length - 1] += ` ${word}`;
     } else if (word === "or" && parts.length && index + 1 < words.length) {
-      parts[parts.length - 1] += ` or ${words[++index]}`;
+      parts[parts.length - 1] += ` / ${words[++index]}`;
     } else {
       parts.push(word);
     }
