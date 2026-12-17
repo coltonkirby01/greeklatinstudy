@@ -99,19 +99,19 @@ function formatAdjective(headword: string): string {
   const words = headword.replace(/:\s*$/, "").split(/\s+/);
   const [first, second, third] = words;
 
+  // Standard dictionary convention: abbreviate predictable regular
+  // feminine/neuter endings, but retain whole forms for irregular stems.
   if (words.length === 3 && second === "-a" && (third === "-um" || third === "-ud") && first.endsWith("us")) {
-    const stem = first.slice(0, -2);
-    return [first, stem + "a", stem + third.slice(1)].join(", ");
+    return [first, second, third].join(", ");
   }
   if (words.length === 3 && second === "-ae" && third === "-a" && first.endsWith("ī")) {
-    const stem = first.slice(0, -1);
-    return [first, stem + "ae", stem + "a"].join(", ");
+    return [first, second, third].join(", ");
   }
   if (words.length === 3 && first === "celer" && second === "-is" && third === "-e") {
     return "celer, celeris, celere";
   }
   if (words.length === 2 && second === "-e" && first.endsWith("is")) {
-    return first + ", " + first.slice(0, -2) + "e";
+    return first + ", -e";
   }
   if (words.length === 2 && second === "-ntis" && first.endsWith("ns")) {
     return first + ", " + first.slice(0, -2) + "ntis";
@@ -127,11 +127,10 @@ function formatPronoun(headword: string): string {
   if (exact) return exact;
   const words = headword.trim().split(/\s+/);
   if (words.length === 3 && words[1] === "-a" && words[2] === "-um" && words[0].endsWith("us")) {
-    const stem = words[0].slice(0, -2);
-    return [words[0], stem + "a", stem + "um"].join(", ");
+    return words.join(", ");
   }
   if (words.length === 2 && words[1] === "-e" && words[0].endsWith("is")) {
-    return words[0] + ", " + words[0].slice(0, -2) + "e";
+    return words.join(", ");
   }
   return headword.includes(", ") ? headword : words.join(", ");
 }
