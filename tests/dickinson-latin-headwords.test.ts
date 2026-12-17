@@ -28,6 +28,19 @@ describe("Dickinson Latin headword presentation", () => {
       .toBe("precor, precārī, precātus sum");
   });
 
+  it("spells out the abbreviated principal parts seen in the Latin question", () => {
+    expect(formatDickinsonLatinHeadword("soleō -ēre -uī -itum", "Verb: 2nd Conjugation"))
+      .toBe("soleō, solēre, soluī, solitum");
+    expect(formatDickinsonLatinHeadword("accipiō -cipere -cēpī -ceptum", "Verb: 3rd Conjugation -iō"))
+      .toBe("accipiō, accipere, accēpī, acceptum");
+    expect(formatDickinsonLatinHeadword("dēferō -ferre -tulī -lātum", "Verb: Irregular"))
+      .toBe("dēferō, dēferre, dētulī, dēlātum");
+    expect(formatDickinsonLatinHeadword("reperiō -perīre -pperī -pertum", "Verb: 4th Conjugation"))
+      .toBe("reperiō, reperīre, repperī, repertum");
+    expect(formatDickinsonLatinHeadword("cōnsequor -sequī -secūtus sum", "Verb: Deponent"))
+      .toBe("cōnsequor, cōnsequī, cōnsecūtus sum");
+  });
+
   it("retains defective verbs and groups compound or alternate perfect parts", () => {
     expect(formatDickinsonLatinHeadword("ōdī ōdisse", "Verb: Irregular")).toBe("ōdī, ōdisse");
     expect(formatDickinsonLatinHeadword("meminī meminisse", "Verb: Irregular")).toBe("meminī, meminisse");
@@ -80,6 +93,16 @@ describe("Dickinson Latin headword presentation", () => {
     const abbreviated = originals.filter((card) => card.partOfSpeech.startsWith("Verb") &&
       card.headword.trim().split(/\s+/).length === 2);
     expect(abbreviated).toHaveLength(55);
+    const allVerbs = originals.filter((card) => card.partOfSpeech.startsWith("Verb"));
+    expect(allVerbs).toHaveLength(315);
+    const originalAbbreviated = allVerbs.filter((card) => / -/.test(card.headword));
+    expect(originalAbbreviated).toHaveLength(168);
+    for (const verb of allVerbs) {
+      const shown = formatDickinsonLatinHeadword(verb.headword, verb.partOfSpeech);
+      // Hyphenated shorthand such as -ēre or -itum must never reach the question.
+      expect(shown, verb.headword).not.toMatch(/(^|[,\s])-\p{L}/u);
+      expect(shown, verb.headword).not.toMatch(/:\s*$/);
+    }
     for (const original of abbreviated) {
       if (original.partOfSpeech === "Verb: Irregular") continue;
       const parts = formatDickinsonLatinHeadword(original.headword, original.partOfSpeech).split(", ");
