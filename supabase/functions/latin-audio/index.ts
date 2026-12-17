@@ -13,6 +13,14 @@ const json = (payload: unknown, status = 200) => new Response(JSON.stringify(pay
 type Manifest = { groups: string[][] };
 type Clip = { digest: string; path: string; text: string };
 
+function configuredKey(bag: string, legacy: string): string | undefined {
+  try {
+    const keys = JSON.parse(Deno.env.get(bag) || "{}") as { default?: unknown };
+    if (typeof keys.default === "string" && keys.default.trim()) return keys.default.trim();
+  } catch { /* older projects use a legacy JWT key */ }
+  return Deno.env.get(legacy)?.trim();
+}
+
 async function hexSha256(value: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, "0")).join("");
@@ -25,10 +33,13 @@ Deno.serve(async request => {
   if (!/^Bearer \S+$/u.test(authorization)) return json({ error: "Sign in to generate a recording." }, 401);
 
   const url = Deno.env.get("SUPABASE_URL")?.trim();
-  const anon = Deno.env.get("SUPABASE_ANON_KEY")?.trim();
-  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
+  const anon = configuredKey("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY");
+  const service = configuredKey("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !anon || !service) return json({ error: "Latin recording service is not configured." }, 503);
-  const serviceHeaders = { apikey: service, Authorization: `Bearer ${service}`, "Content-Type": "application/json" };
+  const serviceHeaders = {
+    apikey: service, "Content-Type": "application/json",
+    ...(!service.startsWith("sb_secret_") ? { Authorization: `Bearer ${service}` } : {}),
+  };
 
   async function db<T>(path: string, init: RequestInit = {}): Promise<T> {
     const response = await fetch(`${url}/rest/v1/${path}`, {
