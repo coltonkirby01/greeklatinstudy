@@ -1,7 +1,8 @@
+import type { StudySessionLanguage } from "./session-management";
 import type { CardProgress, StudyCard } from "./types";
 
 export type ScoreTier = "Novice" | "Developing" | "Proficient" | "Advanced" | "Expert" | "Master";
-export type DifficultyContext = { language: "Greek" | "Latin" | "Philosophy"; source: string; cards: StudyCard[] };
+export type DifficultyContext = { language: StudySessionLanguage; source: string; cards: StudyCard[] };
 export type ScoredCard = { context: DifficultyContext; card: StudyCard; progress: CardProgress };
 export type ScoredReview = { result: "right" | "wrong"; responseTimeMs: number; intrinsicDifficulty: number };
 
@@ -62,7 +63,7 @@ function henleComplexityBonus(card: StudyCard) {
 function henleDifficulty(card: StudyCard, cards: StudyCard[]) { return clamp(22 + normalizedRank(card, cards) * 58 + henleComplexityBonus(card), 20, 99); }
 
 export function intrinsicCardDifficulty(context: DifficultyContext, card: StudyCard) {
-  if (context.language === "Philosophy") return 50; // No assigned difficulty ranks for these cards.
+  if (context.language === "Philosophy" || context.language === "Russian Literature") return 50; // No assigned difficulty ranks for these cards.
   if (context.language === "Greek") return greekDifficulty(card);
   if (context.source.includes("Dickinson")) return latinVocabularyDifficulty(card, context.cards);
   if (context.source.includes("Henle")) return henleDifficulty(card, context.cards);
