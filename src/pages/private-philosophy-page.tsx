@@ -36,7 +36,7 @@ async function openEncryptedDeck(keyString: string, path: string) {
   const compressed = await crypto.subtle.decrypt({ name: "AES-GCM", iv: base64UrlBytes(encrypted.iv) }, key, base64UrlBytes(encrypted.ciphertext));
   const decompressed = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
   const plaintext = await new Response(decompressed).text();
-  const value = JSON.parse(plaintext) as { previousFronts?: unknown; previousCards?: unknown; previousRevisionCards?: unknown; cardRevisionHistory?: unknown; essentialIds?: unknown; seedRevision?: unknown; previousSeedIds?: unknown };
+  const value = JSON.parse(plaintext) as { previousFronts?: unknown; previousCards?: unknown; previousRevisionCards?: unknown; cardRevisionHistory?: unknown; essentialIds?: unknown; seedRevision?: unknown; previousSeedIds?: unknown; practiceIds?: unknown };
   const cards = parsePhilosophyExport(value);
   const previousFronts = new Map<string, string>();
   if (value.previousFronts && typeof value.previousFronts === "object" && !Array.isArray(value.previousFronts)) {
@@ -50,6 +50,8 @@ async function openEncryptedDeck(keyString: string, path: string) {
   );
   const essentialIds = new Set(Array.isArray(value.essentialIds) ?
     value.essentialIds.filter((id): id is string => typeof id === "string") : []);
+  const practiceIds = new Set(Array.isArray(value.practiceIds) ?
+    value.practiceIds.filter((id): id is string => typeof id === "string") : []);
   const seedRevision = typeof value.seedRevision === "number" && Number.isSafeInteger(value.seedRevision)
     && value.seedRevision > 1 && value.seedRevision < 1000 ? value.seedRevision : 2;
   const previousSeedIds = new Map<number, Set<string>>();
@@ -64,7 +66,7 @@ async function openEncryptedDeck(keyString: string, path: string) {
   if (!previousSeedIds.has(1) && previousCards.length) {
     previousSeedIds.set(1, new Set(previousCards.map(({ id }) => id)));
   }
-  return { cards, previousFronts, previousCards, essentialIds, seedRevision, previousSeedIds };
+  return { cards, previousFronts, previousCards, essentialIds, practiceIds, seedRevision, previousSeedIds };
 }
 
 function seedCollection(data: Awaited<ReturnType<typeof openEncryptedDeck>>, cardsKey: string, flag: string, latestPriorSeedIds?: ReadonlySet<string>) {
@@ -84,7 +86,7 @@ export function PrivatePhilosophyPage() {
   const [status, setStatus] = useState<GateStatus>("opening");
   const [message, setMessage] = useState("");
   const [course, setCourse] = useState<PrivateCourse>("philosophy");
-  const [literatureSelection, setLiteratureSelection] = useState<{ essentialIds: ReadonlySet<string>; seedIds: ReadonlySet<string> } | null>(null);
+  const [literatureSelection, setLiteratureSelection] = useState<{ essentialIds: ReadonlySet<string>; seedIds: ReadonlySet<string>; practiceIds: ReadonlySet<string> } | null>(null);
   const [literatureMessage, setLiteratureMessage] = useState("");
   const [literatureLoading, setLiteratureLoading] = useState(false);
 
@@ -127,14 +129,15 @@ export function PrivatePhilosophyPage() {
       if (!key) throw new Error("The complete private link is required.");
       const data = await openEncryptedDeck(key, LITERATURE_DATA);
       const seedIds = new Set(data.cards.map(card => card.id));
-      if (!data.essentialIds.size || [...data.essentialIds].some(id => !seedIds.has(id))) {
+      if (!data.essentialIds.size || [...data.essentialIds].some(id => !seedIds.has(id)) ||
+          [...data.practiceIds].some(id => !seedIds.has(id) || data.essentialIds.has(id))) {
         throw new Error("Invalid selection.");
       }
       const previousRevision = [...data.previousSeedIds.keys()].sort((a, b) => b - a)
         .find(revision => localStorage.getItem(literatureSeedFlag(revision)) === "1");
       seedCollection(data, LITERATURE_CARDS_KEY, literatureSeedFlag(data.seedRevision),
         previousRevision === undefined ? undefined : data.previousSeedIds.get(previousRevision));
-      setLiteratureSelection({ essentialIds: data.essentialIds, seedIds });
+      setLiteratureSelection({ essentialIds: data.essentialIds, seedIds, practiceIds: data.practiceIds });
       setCourse(next);
     } catch {
       setLiteratureMessage("Russian Literature couldn’t be opened. Choose it again to retry.");
