@@ -1,3 +1,4 @@
+import { latinPrincipalPartsDeck as principalDeck } from "../data/latin-principal-parts";
 import { StudyWorkspaces, workspaceScope, type StudyWorkspace, type WorkspaceStorage } from "../features/study/study-workspaces";
 import type { ReactNode as WorkspaceReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
@@ -26,7 +27,7 @@ import type { DeckDefinition, SelectionMode, StudyCard, StudyDirection } from ".
 import { useAsync } from "../hooks/use-async";
 
 type Material = LatinMaterial;
-const supportedMaterials = new Set<Material>(["vocabulary", "active-indicative-paradigms", "active-subjunctive-paradigms", "passive-indicative-paradigms", "passive-subjunctive-paradigms", "adjective-paradigms", "participles"]);
+const supportedMaterials = new Set<Material>(["vocabulary", "active-indicative-paradigms", "active-subjunctive-paradigms", "passive-indicative-paradigms", "passive-subjunctive-paradigms", "adjective-paradigms", "participles", "principal-parts"]);
 
 const activeParadigmTenses = ["Present Tense", "Imperfect Tense", "Future Tense", "Perfect Tense", "Pluperfect Tense", "Future Perfect Tense"] as const;
 const passiveParadigmTenses = ["Present Tense", "Imperfect Tense", "Future Tense"] as const;
@@ -529,7 +530,13 @@ function LatinWorkspacePage({workspace, storage, controls}: {workspace:StudyWork
   const passiveSubjunctiveIds = useMemo(() => passiveSubjunctiveDeck?.cards.map((card) => card.id) ?? [], [passiveSubjunctiveDeck]);
   const adjectiveParadigmIds = useMemo(() => adjectiveParadigmDeck?.cards.map((card) => card.id) ?? [], [adjectiveParadigmDeck]);
   const participleIds = useMemo(() => participlesDeck?.cards.map((card) => card.id) ?? [], [participlesDeck]);
-  const allParadigmIds = useMemo(() => [...adjectiveParadigmIds, ...participleIds, ...activeParadigmIds, ...passiveParadigmIds, ...activeSubjunctiveIds, ...passiveSubjunctiveIds], [activeParadigmIds, activeSubjunctiveIds, adjectiveParadigmIds, participleIds, passiveParadigmIds, passiveSubjunctiveIds]);
+  const principalIds = principalDeck.cards.map(card => card.id);
+  const principalActive = materials.has("principal-parts");
+  const principalCards = useMemo(() => principalDeck.cards.filter(card =>
+    selected(paradigmCards, card.id) && !excludedCards.refs.has(savedCardRef(principalDeck.id, card.id))
+  ), [paradigmCards, excludedCards.refs]);
+  const principalCount = principalActive ? principalCards.length : 0;
+  const allParadigmIds = useMemo(() => [...principalDeck.cards.map(card => card.id), ...adjectiveParadigmIds, ...participleIds, ...activeParadigmIds, ...passiveParadigmIds, ...activeSubjunctiveIds, ...passiveSubjunctiveIds], [activeParadigmIds, activeSubjunctiveIds, adjectiveParadigmIds, participleIds, passiveParadigmIds, passiveSubjunctiveIds]);
   const activeParadigmsActive = materials.has("active-indicative-paradigms");
   const activeSubjunctiveActive = materials.has("active-subjunctive-paradigms");
   const passiveParadigmsActive = materials.has("passive-indicative-paradigms");
@@ -548,9 +555,9 @@ function LatinWorkspacePage({workspace, storage, controls}: {workspace:StudyWork
   const passiveSubjunctiveState = { checked: Boolean(passiveSubjunctiveIds.length && passiveSubjunctiveSelectedCount === passiveSubjunctiveIds.length), mixed: passiveSubjunctiveSelectedCount > 0 && passiveSubjunctiveSelectedCount < passiveSubjunctiveIds.length, selectedCount: passiveSubjunctiveSelectedCount };
   const adjectiveParadigmState = { checked: Boolean(adjectiveParadigmIds.length && adjectiveParadigmSelectedCount === adjectiveParadigmIds.length), mixed: adjectiveParadigmSelectedCount > 0 && adjectiveParadigmSelectedCount < adjectiveParadigmIds.length, selectedCount: adjectiveParadigmSelectedCount };
   const participlesState = { checked: Boolean(participleIds.length && participleSelectedCount === participleIds.length), mixed: participleSelectedCount > 0 && participleSelectedCount < participleIds.length, selectedCount: participleSelectedCount };
-  const grammarSelectedCount = adjectiveParadigmState.selectedCount + participlesState.selectedCount + activeParadigmState.selectedCount + passiveParadigmState.selectedCount + activeSubjunctiveState.selectedCount + passiveSubjunctiveState.selectedCount;
-  const grammarChecked = adjectiveParadigmState.checked && participlesState.checked && activeParadigmState.checked && passiveParadigmState.checked && activeSubjunctiveState.checked && passiveSubjunctiveState.checked;
-  const grammarMixed = (adjectiveParadigmsActive || participlesActive || activeParadigmsActive || passiveParadigmsActive || activeSubjunctiveActive || passiveSubjunctiveActive) && (!grammarChecked || adjectiveParadigmState.mixed || participlesState.mixed || activeParadigmState.mixed || passiveParadigmState.mixed || activeSubjunctiveState.mixed || passiveSubjunctiveState.mixed);
+  const grammarSelectedCount = principalCount + adjectiveParadigmState.selectedCount + participlesState.selectedCount + activeParadigmState.selectedCount + passiveParadigmState.selectedCount + activeSubjunctiveState.selectedCount + passiveSubjunctiveState.selectedCount;
+  const grammarChecked = principalCount === principalIds.length && adjectiveParadigmState.checked && participlesState.checked && activeParadigmState.checked && passiveParadigmState.checked && activeSubjunctiveState.checked && passiveSubjunctiveState.checked;
+  const grammarMixed = (principalActive || adjectiveParadigmsActive || participlesActive || activeParadigmsActive || passiveParadigmsActive || activeSubjunctiveActive || passiveSubjunctiveActive) && (!grammarChecked || adjectiveParadigmState.mixed || participlesState.mixed || activeParadigmState.mixed || passiveParadigmState.mixed || activeSubjunctiveState.mixed || passiveSubjunctiveState.mixed);
 
   const vocabularyCards = useMemo(() => vocabularyDeck?.cards.filter((card) => matchesVocabularyCard(card, vocabularyParts) && !excludedCards.refs.has(savedCardRef(vocabularyDeck.id, card.id))) ?? [], [excludedCards.refs, vocabularyDeck, vocabularyParts]);
   const adjectiveParadigmStudyCards = useMemo(() => adjectiveParadigmDeck?.cards.filter((card) => selected(paradigmCards, card.id) && !excludedCards.refs.has(savedCardRef(adjectiveParadigmDeck.id, card.id))) ?? [], [adjectiveParadigmDeck, excludedCards.refs, paradigmCards]);
@@ -560,7 +567,7 @@ function LatinWorkspacePage({workspace, storage, controls}: {workspace:StudyWork
   const passiveParadigmStudyCards = useMemo(() => passiveParadigmDeck?.cards.filter((card) => selected(paradigmCards, card.id) && !excludedCards.refs.has(savedCardRef(passiveParadigmDeck.id, card.id))) ?? [], [excludedCards.refs, paradigmCards, passiveParadigmDeck]);
   const passiveSubjunctiveStudyCards = useMemo(() => passiveSubjunctiveDeck?.cards.filter((card) => selected(paradigmCards, card.id) && !excludedCards.refs.has(savedCardRef(passiveSubjunctiveDeck.id, card.id))) ?? [], [excludedCards.refs, paradigmCards, passiveSubjunctiveDeck]);
 
-  const savedSourceDecks = useMemo(() => [vocabularyDeck, adjectiveParadigmDeck, participlesDeck, activeParadigmDeck, passiveParadigmDeck, activeSubjunctiveDeck, passiveSubjunctiveDeck, translationVocab.deck].filter((item): item is DeckDefinition => Boolean(item)), [activeParadigmDeck, activeSubjunctiveDeck, adjectiveParadigmDeck, participlesDeck, passiveParadigmDeck, passiveSubjunctiveDeck, translationVocab.deck, vocabularyDeck]);
+  const savedSourceDecks = useMemo(() => [principalDeck, vocabularyDeck, adjectiveParadigmDeck, participlesDeck, activeParadigmDeck, passiveParadigmDeck, activeSubjunctiveDeck, passiveSubjunctiveDeck, translationVocab.deck].filter((item): item is DeckDefinition => Boolean(item)), [activeParadigmDeck, activeSubjunctiveDeck, adjectiveParadigmDeck, participlesDeck, passiveParadigmDeck, passiveSubjunctiveDeck, translationVocab.deck, vocabularyDeck]);
   const savedCardEntries = useMemo(() => {
     const seen = new Set<string>();
     return savedSourceDecks.flatMap((sourceDeck) => sourceDeck.cards.flatMap((card) => {
@@ -594,6 +601,7 @@ function LatinWorkspacePage({workspace, storage, controls}: {workspace:StudyWork
     if (activeParadigmsActive && activeParadigmDeck && activeParadigmStudyCards.length) {
       next.push({ id: "active-indicative-paradigms", label: "Active indicative paradigm", deck: activeParadigmDeck, cards: activeParadigmStudyCards, studyKey: paradigmStudyKey, direction });
     }
+    if (principalActive && principalCards.length) next.push({ id: "principal-parts", label: "Principal Parts", deck: principalDeck, cards: principalCards, studyKey: direction, direction });
     if (activeSubjunctiveActive && activeSubjunctiveDeck && activeSubjunctiveStudyCards.length) {
       next.push({ id: "active-subjunctive-paradigms", label: "Active subjunctive paradigm", deck: activeSubjunctiveDeck, cards: activeSubjunctiveStudyCards, studyKey: paradigmStudyKey, direction });
     }
@@ -630,13 +638,14 @@ function LatinWorkspacePage({workspace, storage, controls}: {workspace:StudyWork
         }
       }
       appendSaved("saved-active-indicative-paradigms", activeParadigmDeck, paradigmStudyKey);
+      appendSaved("saved-principal-parts", principalDeck, direction);
       appendSaved("saved-active-subjunctive-paradigms", activeSubjunctiveDeck, paradigmStudyKey);
       appendSaved("saved-passive-indicative-paradigms", passiveParadigmDeck, paradigmStudyKey);
       appendSaved("saved-passive-subjunctive-paradigms", passiveSubjunctiveDeck, paradigmStudyKey);
       appendSaved("saved-translation-helper-vocab", translationVocab.deck, direction);
     }
     return next;
-  }, [activeParadigmDeck, activeParadigmStudyCards, activeParadigmsActive, activeSubjunctiveActive, activeSubjunctiveDeck, activeSubjunctiveStudyCards, adjectiveParadigmDeck, adjectiveParadigmStudyCards, adjectiveParadigmsActive, direction, excludedCards.refs, includeSavedCards, participlesDeck, participleStudyCards, participlesActive, passiveParadigmDeck, passiveParadigmStudyCards, passiveParadigmsActive, passiveSubjunctiveActive, passiveSubjunctiveDeck, passiveSubjunctiveStudyCards, savedCards.refs, translationVocab.deck, translationVocab.source, vocabularyActive, vocabularyCards, vocabularyDeck]);
+  }, [principalActive, principalCards, activeParadigmDeck, activeParadigmStudyCards, activeParadigmsActive, activeSubjunctiveActive, activeSubjunctiveDeck, activeSubjunctiveStudyCards, adjectiveParadigmDeck, adjectiveParadigmStudyCards, adjectiveParadigmsActive, direction, excludedCards.refs, includeSavedCards, participlesDeck, participleStudyCards, participlesActive, passiveParadigmDeck, passiveParadigmStudyCards, passiveParadigmsActive, passiveSubjunctiveActive, passiveSubjunctiveDeck, passiveSubjunctiveStudyCards, savedCards.refs, translationVocab.deck, translationVocab.source, vocabularyActive, vocabularyCards, vocabularyDeck]);
 
   const selectedCards = useMemo(() => sources.flatMap((source) => source.cards), [sources]);
   const currentlySelectedItems = useMemo<SelectedCardPanelItem[]>(() => {
@@ -744,6 +753,7 @@ function LatinWorkspacePage({workspace, storage, controls}: {workspace:StudyWork
     if (adjectiveParadigmsActive) adjectiveParadigmIds.forEach((id) => next.add(id));
     if (participlesActive) participleIds.forEach((id) => next.add(id));
     if (activeParadigmsActive) activeParadigmIds.forEach((id) => next.add(id));
+    if (principalActive) principalIds.forEach(id => next.add(id));
     if (activeSubjunctiveActive) activeSubjunctiveIds.forEach((id) => next.add(id));
     if (passiveParadigmsActive) passiveParadigmIds.forEach((id) => next.add(id));
     if (passiveSubjunctiveActive) passiveSubjunctiveIds.forEach((id) => next.add(id));
@@ -751,6 +761,7 @@ function LatinWorkspacePage({workspace, storage, controls}: {workspace:StudyWork
   }
 
   function paradigmDeckFor(material: Material) {
+    if (material === "principal-parts") return principalDeck;
     if (material === "adjective-paradigms") return adjectiveParadigmDeck;
     if (material === "participles") return participlesDeck;
     if (material === "active-indicative-paradigms") return activeParadigmDeck;
@@ -797,6 +808,7 @@ function LatinWorkspacePage({workspace, storage, controls}: {workspace:StudyWork
     setMaterials((current) => {
       const next = new Set(current);
       if (checked) {
+        next.add("principal-parts");
         next.add("adjective-paradigms");
         next.add("participles");
         next.add("active-indicative-paradigms");
@@ -804,6 +816,7 @@ function LatinWorkspacePage({workspace, storage, controls}: {workspace:StudyWork
         next.add("passive-indicative-paradigms");
         next.add("passive-subjunctive-paradigms");
       } else {
+        next.delete("principal-parts");
         next.delete("adjective-paradigms");
         next.delete("participles");
         next.delete("active-indicative-paradigms");
@@ -815,13 +828,13 @@ function LatinWorkspacePage({workspace, storage, controls}: {workspace:StudyWork
     });
     setParadigmCards(checked ? null : new Set());
     if (checked) {
-      const refs = [adjectiveParadigmDeck, participlesDeck, activeParadigmDeck, passiveParadigmDeck, activeSubjunctiveDeck, passiveSubjunctiveDeck].filter((item): item is DeckDefinition => Boolean(item)).flatMap((sourceDeck) => sourceDeck.cards.map((card) => ({ deckId: sourceDeck.id, cardId: card.id })));
+      const refs = [principalDeck, adjectiveParadigmDeck, participlesDeck, activeParadigmDeck, passiveParadigmDeck, activeSubjunctiveDeck, passiveSubjunctiveDeck].filter((item): item is DeckDefinition => Boolean(item)).flatMap((sourceDeck) => sourceDeck.cards.map((card) => ({ deckId: sourceDeck.id, cardId: card.id })));
       excludedCards.setMany(refs, false);
     }
   }
 
   function selectAllCards() {
-    setMaterials(new Set<Material>(["vocabulary", "adjective-paradigms", "participles", "active-indicative-paradigms", "active-subjunctive-paradigms", "passive-indicative-paradigms", "passive-subjunctive-paradigms"]));
+    setMaterials(new Set<Material>(["vocabulary", "adjective-paradigms", "participles", "active-indicative-paradigms", "active-subjunctive-paradigms", "passive-indicative-paradigms", "passive-subjunctive-paradigms", "principal-parts"]));
     setVocabularyParts(null);
     setParadigmCards(null);
     excludedCards.clear();
@@ -960,12 +973,22 @@ function LatinWorkspacePage({workspace, storage, controls}: {workspace:StudyWork
         <FilterDisclosure
           title="Grammar (Henle)"
           ariaLabel="Grammar Henle"
-          count={allParadigmIds.length || 66}
-          summary={`${grammarSelectedCount} of ${allParadigmIds.length || 66} grammar cards selected`}
+          count={allParadigmIds.length}
+          summary={`${grammarSelectedCount} of ${allParadigmIds.length} grammar cards selected`}
           checked={grammarChecked}
           mixed={grammarMixed}
           onCheckedChange={changeGrammarParent}
         >
+          <FilterDisclosure title="Principal Parts" count={principalIds.length}
+            summary={`${principalCount} of ${principalIds.length} cards selected`}
+            checked={principalCount === principalIds.length} mixed={principalCount > 0 && principalCount < principalIds.length}
+            onCheckedChange={checked => changeParadigmDeck("principal-parts", principalIds, checked)}>
+            <FilterSection title="Formation and uses">
+              {principalDeck.cards.map(card => <FilterCheckbox key={card.id} label={card.front}
+                checked={principalActive && principalCards.some(item => item.id === card.id)}
+                onChange={checked => changeParadigmValues("principal-parts", [card.id], checked)} />)}
+            </FilterSection>
+          </FilterDisclosure>
           <AdjectiveDeckFilters
             deck={adjectiveParadigmDeck}
             active={adjectiveParadigmsActive}
@@ -1067,9 +1090,10 @@ function LatinWorkspacePage({workspace, storage, controls}: {workspace:StudyWork
           cardMeta={(card, source) => source.deck.id === vocabularyDeck.id
             ? `Entry ${Number(card.metadata?.deckPosition ?? 0)} of ${vocabularyDeck.cards.length} · Dickinson rank ${card.rank}`
             : source.deck.id === participlesDeck?.id ? "Participles · formation rule"
-            : `${card.category ?? "Latin paradigm"} · whole paradigm`}
+            : source.deck.id === principalDeck.id ? "Grammar (Henle) · Principal Parts" : `${card.category ?? "Latin paradigm"} · whole paradigm`}
           priorityPrompt={(card, copy) => String(card.metadata?.studySource).includes("paradigm") ? (direction === "reverse" ? "Identify the complete paradigm" : `${card.front} · Complete chart`) : copy.prompt}
           renderFront={(card, copy, source) => {
+            if (source.deck.id === principalDeck.id) return <span className="study-prompt reverse-text-prompt">{copy.prompt}</span>;
             if (source.deck.id === participlesDeck?.id) return <span className="study-prompt reverse-text-prompt">{card.front}</span>;
             const isParadigm = source.deck.id === adjectiveParadigmDeck?.id || source.deck.id === activeParadigmDeck?.id || source.deck.id === passiveParadigmDeck?.id || source.deck.id === activeSubjunctiveDeck?.id || source.deck.id === passiveSubjunctiveDeck?.id;
             if (isParadigm) {
@@ -1083,6 +1107,10 @@ function LatinWorkspacePage({workspace, storage, controls}: {workspace:StudyWork
             </>;
           }}
           renderBack={(card, copy, source) => {
+            if (source.deck.id === principalDeck.id) return <div className="answer-block latin-card-auto-fit">
+              <strong className="study-answer">{copy.answer}</strong>
+              {source.direction === "forward" && card.notes && <span className="answer-notes">{card.notes}</span>}
+            </div>;
             if (source.deck.id === participlesDeck?.id) {
               return <div className="answer-block latin-card-auto-fit latin-participle-answer">
                 <span className="participle-answer-row">

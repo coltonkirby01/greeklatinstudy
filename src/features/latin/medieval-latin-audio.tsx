@@ -1,6 +1,7 @@
 import { LoaderCircle, Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../auth/auth-context";
+import { latinPlaybackRate } from "./latin-verb-playback-rate";
 import { studyAudioShortcutAllowed } from "../study/study-shortcuts";
 import { isSupabaseConfigured, supabaseAnonKey, supabaseUrl } from "../../lib/supabase-config";
 
@@ -146,6 +147,8 @@ export function MedievalLatinAudio({ assetId, label }: { assetId: string; label:
       const ready = prepared.current;
       const audio = ready?.path === clip.path ? ready.audio : preload(clip.path);
       if (ready?.path === clip.path) prepared.current = null;
+      audio.playbackRate = latinPlaybackRate(assetId);
+      audio.preservesPitch = true;
       queue.current = audio;
       audio.onended = () => {
         if (playback.current !== queue) return;
