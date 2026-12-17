@@ -142,15 +142,20 @@ describe("Dickinson Latin headword presentation", () => {
       expect(card.front).toBe(displayed);
       expect(card.reverseBack).toBe(displayed);
       expect(card.back).toBeTruthy();
-      if (original.partOfSpeech.startsWith("Noun")) {
-        expect(card.front).not.toMatch(/(?:^|\s)(?:m\\.|f\\.|n\\.|pl\\.|indecl\\.)/);
-        expect(card.front).not.toMatch(/(?:^|[,;]\s*)-\p{L}/u);
-        if (original.headword.includes(" n.")) expect(card.notes).toContain("Gender / number:");
-      }
-      if (original.partOfSpeech.startsWith("Noun") ||
-          original.partOfSpeech.startsWith("Adjective") ||
-          original.partOfSpeech.startsWith("Pronoun")) {
-        expect(card.front, original.headword).not.toMatch(/(?:^|[,;]\s*)-\p{L}/u);
+    }
+    const otherForms = originals.filter((card) =>
+      /^(?:Noun|Adjective|Pronoun)/.test(card.partOfSpeech));
+    const suffixLeaks = otherForms.filter((card) =>
+      /(?:^|[,;]\s*)-\p{L}/u.test(formatDickinsonLatinHeadword(card.headword, card.partOfSpeech)))
+      .map((card) => card.headword + " => " + formatDickinsonLatinHeadword(card.headword, card.partOfSpeech));
+    const nounGenderLeaks = otherForms.filter((card) => card.partOfSpeech.startsWith("Noun") &&
+      /(?:^|[\s,;])(?:m\.|f\.|n\.|pl\.|indecl\.)/.test(formatDickinsonLatinHeadword(card.headword, card.partOfSpeech)))
+      .map((card) => card.headword);
+    expect(suffixLeaks).toEqual([]);
+    expect(nounGenderLeaks).toEqual([]);
+    for (const card of deck.cards) {
+      if (card.category.startsWith("Noun")) {
+        expect(card.notes).toContain("Gender / number:");
       }
     }
     const abbreviated = originals.filter((card) => card.partOfSpeech.startsWith("Verb") &&
