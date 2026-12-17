@@ -1117,7 +1117,7 @@ function LatinWorkspacePage({workspace, storage, controls}: {workspace:StudyWork
             }
             return <>
               {source.deck.id === vocabularyDeck.id && Number.isInteger(card.rank) && <span className="dickinson-rank-badge" aria-label={`Dickinson frequency rank ${card.rank}`}>#{card.rank}</span>}
-              <span className="answer-block"><strong className={source.direction === "reverse" ? "latin-front compact-latin" : "study-answer"}>{copy.answer}</strong>{card.notes && <span className="answer-notes">{card.notes}</span>}
+              <div className="answer-block"><strong className={source.direction === "reverse" ? "latin-front compact-latin" : "study-answer"}>{copy.answer}</strong>{card.notes && <span className="answer-notes">{card.notes}</span>}
                 {source.deck.id === vocabularyDeck.id &&
                   <MedievalLatinAudio assetId={card.id} label={card.front}
                     spokenText={latinVocabularySpokenForms(card.front, card.category ?? "")} />}
