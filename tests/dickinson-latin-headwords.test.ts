@@ -143,14 +143,14 @@ describe("Dickinson Latin headword presentation", () => {
       expect(card.reverseBack).toBe(displayed);
       expect(card.back).toBeTruthy();
       if (original.partOfSpeech.startsWith("Noun")) {
-        expect(card.front).not.toMatch(/(?:^|\\s)(?:m\\.|f\\.|n\\.|pl\\.|indecl\\.)/);
-        expect(card.front).not.toMatch(/(?:^|[,;]\\s*)-\\p{L}/u);
+        expect(card.front).not.toMatch(/(?:^|\s)(?:m\\.|f\\.|n\\.|pl\\.|indecl\\.)/);
+        expect(card.front).not.toMatch(/(?:^|[,;]\s*)-\p{L}/u);
         if (original.headword.includes(" n.")) expect(card.notes).toContain("Gender / number:");
       }
       if (original.partOfSpeech.startsWith("Noun") ||
           original.partOfSpeech.startsWith("Adjective") ||
           original.partOfSpeech.startsWith("Pronoun")) {
-        expect(card.front, original.headword).not.toMatch(/(?:^|[,;]\\s*)-\\p{L}/u);
+        expect(card.front, original.headword).not.toMatch(/(?:^|[,;]\s*)-\p{L}/u);
       }
     }
     const abbreviated = originals.filter((card) => card.partOfSpeech.startsWith("Verb") &&
