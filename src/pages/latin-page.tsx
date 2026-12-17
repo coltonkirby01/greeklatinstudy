@@ -1121,7 +1121,7 @@ function LatinWorkspacePage({workspace, storage, controls}: {workspace:StudyWork
                 {source.deck.id === vocabularyDeck.id &&
                   <MedievalLatinAudio assetId={card.id} label={card.front}
                     spokenText={latinVocabularySpokenForms(card.front, card.category ?? "")} />}
-              </span>
+              </div>
             </>;
           }}
         /></SelectedCardsProvider>
