@@ -4,11 +4,14 @@ import {
   parsePhilosophyExport,
   refreshSeedQuestions,
   PHILOSOPHY_CARDS_KEY,
+  LITERATURE_CARDS_KEY,
   serializePhilosophyCards,
 } from "../features/philosophy/philosophy-cards";
-import { PhilosophyPage } from "./philosophy-page";
+import { PhilosophyPage, type PrivateCourse } from "./philosophy-page";
 
 const DECK_DATA = `${import.meta.env.BASE_URL}data/philosophy-collection-v1.json`;
+const LITERATURE_DATA = `${import.meta.env.BASE_URL}data/litr485-collection-v1.json`;
+const LITERATURE_SEED_FLAG = "greek-latin-study:russian-literature-seed-v1-loaded";
 const SEED_FLAG = "greek-latin-study:philosophy-seed-v1-loaded";
 
 type EncryptedDeck = { version: number; algorithm: string; compression: string; iv: string; ciphertext: string };
@@ -20,10 +23,10 @@ function base64UrlBytes(value: string) {
   return Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
 }
 
-async function openEncryptedDeck(keyString: string) {
+async function openEncryptedDeck(keyString: string, path: string) {
   const rawKey = base64UrlBytes(keyString);
   if (rawKey.length !== 32) throw new Error("Invalid private key.");
-  const response = await fetch(DECK_DATA, { cache: "no-store" });
+  const response = await fetch(path, { cache: "no-store" });
   if (!response.ok) throw new Error("The private card collection is unavailable.");
   const encrypted = await response.json() as EncryptedDeck;
   if (encrypted.version !== 1 || encrypted.algorithm !== "AES-256-GCM" || encrypted.compression !== "gzip") {
@@ -33,7 +36,7 @@ async function openEncryptedDeck(keyString: string) {
   const compressed = await crypto.subtle.decrypt({ name: "AES-GCM", iv: base64UrlBytes(encrypted.iv) }, key, base64UrlBytes(encrypted.ciphertext));
   const decompressed = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
   const plaintext = await new Response(decompressed).text();
-  const value = JSON.parse(plaintext) as { previousFronts?: unknown; previousCards?: unknown; previousRevisionCards?: unknown; cardRevisionHistory?: unknown };
+  const value = JSON.parse(plaintext) as { previousFronts?: unknown; previousCards?: unknown; previousRevisionCards?: unknown; cardRevisionHistory?: unknown; essentialIds?: unknown };
   const cards = parsePhilosophyExport(value);
   const previousFronts = new Map<string, string>();
   if (value.previousFronts && typeof value.previousFronts === "object" && !Array.isArray(value.previousFronts)) {
@@ -45,12 +48,39 @@ async function openEncryptedDeck(keyString: string) {
   const previousCards = [value.previousCards, value.previousRevisionCards, ...history].flatMap((cards) =>
     cards === undefined ? [] : parsePhilosophyExport({ version: 1, cards }),
   );
-  return { cards, previousFronts, previousCards };
+  const essentialIds = new Set(Array.isArray(value.essentialIds) ?
+    value.essentialIds.filter((id): id is string => typeof id === "string") : []);
+  return { cards, previousFronts, previousCards, essentialIds };
+}
+
+function seedCollection(data: Awaited<ReturnType<typeof openEncryptedDeck>>, cardsKey: string, flag: string) {
+  const saved = localStorage.getItem(cardsKey);
+  const localCards = saved ? parsePhilosophyExport(JSON.parse(saved) as unknown) : [];
+  const firstLoad = localStorage.getItem(flag) !== "1";
+  const refreshed = refreshSeedQuestions(localCards, data.cards, data.previousFronts, data.previousCards);
+  if (firstLoad || refreshed !== localCards) {
+    const cards = firstLoad ? mergePhilosophyCards(data.cards, refreshed) : refreshed;
+    localStorage.setItem(cardsKey, serializePhilosophyCards(cards));
+  }
+  if (firstLoad) localStorage.setItem(flag, "1");
 }
 
 export function PrivatePhilosophyPage() {
   const [status, setStatus] = useState<GateStatus>("opening");
   const [message, setMessage] = useState("");
+  const [course, setCourse] = useState<PrivateCourse>("philosophy");
+  const [literatureSelection, setLiteratureSelection] = useState<{ essentialIds: ReadonlySet<string>; seedIds: ReadonlySet<string> } | null>(null);
+  const [literatureMessage, setLiteratureMessage] = useState("");
+  const [literatureLoading, setLiteratureLoading] = useState(false);
+
+  useEffect(() => {
+    const previous = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    const robots = previous ?? document.createElement("meta");
+    const original = robots.content;
+    if (!previous) { robots.name = "robots"; document.head.append(robots); }
+    robots.content = "noindex, nofollow, noarchive";
+    return () => { if (previous) robots.content = original; else robots.remove(); };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -58,18 +88,10 @@ export function PrivatePhilosophyPage() {
       try {
         const key = new URLSearchParams(window.location.hash.slice(1)).get("key");
         if (!key) throw new Error("The complete private link is required to open this study room.");
-        const { cards: starterCards, previousFronts, previousCards } = await openEncryptedDeck(key);
+        const data = await openEncryptedDeck(key, DECK_DATA);
         if (!active) return;
-        const saved = localStorage.getItem(PHILOSOPHY_CARDS_KEY);
-        const localCards = saved ? parsePhilosophyExport(JSON.parse(saved) as unknown) : [];
-        const firstLoad = localStorage.getItem(SEED_FLAG) !== "1";
-        const refreshed = refreshSeedQuestions(localCards, starterCards, previousFronts, previousCards);
-        if (firstLoad || refreshed !== localCards) {
-          const cards = firstLoad ? mergePhilosophyCards(starterCards, refreshed) : refreshed;
-          localStorage.setItem(PHILOSOPHY_CARDS_KEY, serializePhilosophyCards(cards));
-        }
-        if (firstLoad) localStorage.setItem(SEED_FLAG, "1");
-        if (active) setStatus("ready");
+        seedCollection(data, PHILOSOPHY_CARDS_KEY, SEED_FLAG);
+        setStatus("ready");
       } catch (error) {
         if (!active) return;
         setMessage(error instanceof Error ? error.message : "This private link could not be opened.");
@@ -80,7 +102,33 @@ export function PrivatePhilosophyPage() {
     return () => { active = false; };
   }, []);
 
-  if (status === "ready") return <PhilosophyPage />;
+  async function changeCourse(next: PrivateCourse) {
+    if (next === "philosophy" || literatureSelection) { setCourse(next); return; }
+    if (literatureLoading) return;
+    setLiteratureMessage("");
+    setLiteratureLoading(true);
+    try {
+      const key = new URLSearchParams(window.location.hash.slice(1)).get("key");
+      if (!key) throw new Error("The complete private link is required.");
+      const data = await openEncryptedDeck(key, LITERATURE_DATA);
+      const seedIds = new Set(data.cards.map(card => card.id));
+      if (!data.essentialIds.size || [...data.essentialIds].some(id => !seedIds.has(id))) {
+        throw new Error("Invalid selection.");
+      }
+      seedCollection(data, LITERATURE_CARDS_KEY, LITERATURE_SEED_FLAG);
+      setLiteratureSelection({ essentialIds: data.essentialIds, seedIds });
+      setCourse(next);
+    } catch {
+      setLiteratureMessage("Russian Literature couldn’t be opened. Choose it again to retry.");
+    } finally {
+      setLiteratureLoading(false);
+    }
+  }
+
+  if (status === "ready") return <>
+    {(literatureMessage || literatureLoading) && <p role="status" className="page-shell">{literatureMessage || "Opening Russian Literature…"}</p>}
+    <PhilosophyPage course={course} onCourseChange={next => void changeCourse(next)} literatureSelection={literatureSelection} />
+  </>;
   return <main className="page-shell article-page"><section className="prose-panel panel-surface" role="status">
     <h1>{status === "opening" ? "Opening private study room…" : "Private study room"}</h1>
     <p>{status === "opening" ? "Verifying the private link and loading your philosophy deck." : message}</p>

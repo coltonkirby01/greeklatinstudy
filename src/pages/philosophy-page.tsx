@@ -14,7 +14,7 @@ import { StudyFilterMenu, FilterSection, FilterDisclosure, FilterCheckbox, Filte
 import type { DeckDefinition, SelectionMode, StudyDirection } from "../features/study/types";
 import {
   mergePhilosophyCards, parsePhilosophyExport, PHILOSOPHY_CARDS_KEY,
-  PHILOSOPHY_DECK_ID, serializePhilosophyCards,
+  PHILOSOPHY_DECK_ID, LITERATURE_DECK_ID, LITERATURE_CARDS_KEY, serializePhilosophyCards,
 } from "../features/philosophy/philosophy-cards";
 import type { PhilosophyCard } from "../features/philosophy/philosophy-cards";
 import { PhilosophyCardAudio } from "../features/philosophy/philosophy-card-audio";
@@ -26,7 +26,12 @@ const EMPTY: Draft = { front: "", back: "", category: "", source: "", notes: "" 
 const PhilosophyStats = lazy(() => import("./stats-page").then(module => ({ default: module.PhilosophyStats })));
 const LEGACY_EXCLUDED_KEY = "greek-latin-study:philosophy-excluded-cards:v1";
 const EXCLUDED_KEY = "greeklatinstudy:philosophy:card-exclusions:v1";
-const SCOPE_KEY = "greeklatinstudy:philosophy-filters:v1";
+export const COURSE_LABELS = {
+  philosophy: "THEO 435: Modernity and Its Critics",
+  litr485: "LITR 485: Russian Literature",
+} as const;
+export type PrivateCourse = keyof typeof COURSE_LABELS;
+type CourseProps = { course: PrivateCourse; onCourseChange: (course: PrivateCourse) => void; literatureSelection: { essentialIds: ReadonlySet<string>; seedIds: ReadonlySet<string> } | null };
 type Scope = "core" | "all";
 
 function legacyCompatibleStorage(storage: WorkspaceStorage, migrateLegacy: boolean): WorkspaceStorage {
@@ -43,29 +48,34 @@ function legacyCompatibleStorage(storage: WorkspaceStorage, migrateLegacy: boole
     },
   };
 }
-function loadScope(storage: WorkspaceStorage): Scope {
-  return storage.getItem(SCOPE_KEY) === '"all"' ? "all" : "core";
+function loadScope(storage: WorkspaceStorage, key: string): Scope {
+  return storage.getItem(key) === '"all"' ? "all" : "core";
 }
 
-function loadInitialCards(): { cards: PhilosophyCard[]; error: string | null } {
+function loadInitialCards(key: string): { cards: PhilosophyCard[]; error: string | null } {
   try {
-    const stored = localStorage.getItem(PHILOSOPHY_CARDS_KEY);
+    const stored = localStorage.getItem(key);
     return { cards: stored ? parsePhilosophyExport(JSON.parse(stored)) : [], error: null };
   } catch {
     return { cards: [], error: "Saved card data could not be read. Export or recover the browser data before editing; new edits will replace that copy." };
   }
 }
 
-export function PhilosophyPage() {
-  return <StudyWorkspaces language="philosophy">{props => <PhilosophyWorkspacePage {...props} />}</StudyWorkspaces>;
+export function PhilosophyPage(courseProps: CourseProps) {
+  return <StudyWorkspaces key={courseProps.course} language={courseProps.course}>{props => <PhilosophyWorkspacePage {...props} {...courseProps} />}</StudyWorkspaces>;
 }
 
-function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, controls }: {
+function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, controls, course, onCourseChange, literatureSelection }: CourseProps & {
   workspace: StudyWorkspace; storage: WorkspaceStorage; controls: ReactNode;
 }) {
   const { user, configured } = useAuth();
-  const storage = useMemo(() => legacyCompatibleStorage(workspaceStorage, !workspaceScope(workspace)), [workspace, workspaceStorage]);
-  const initial = useMemo(loadInitialCards, []);
+  const literature = course === "litr485";
+  const deckId = literature ? LITERATURE_DECK_ID : PHILOSOPHY_DECK_ID;
+  const cardsKey = literature ? LITERATURE_CARDS_KEY : PHILOSOPHY_CARDS_KEY;
+  const deckTitle = literature ? "Russian Literature" : "Philosophy";
+  const scopeKey = `greeklatinstudy:${course}-filters:v1`;
+  const storage = useMemo(() => legacyCompatibleStorage(workspaceStorage, !literature && !workspaceScope(workspace)), [literature, workspace, workspaceStorage]);
+  const initial = useMemo(() => loadInitialCards(cardsKey), [cardsKey]);
   const [cards, setCards] = useState<PhilosophyCard[]>(initial.cards);
   const [dirty, setDirty] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(initial.error);
@@ -73,19 +83,19 @@ function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, control
   const [view, setView] = useState<"cards" | "study" | "stats">("study");
   const [statsSessionId, setStatsSessionId] = useState<string | null>(null);
   const [resumeSession, setResumeSession] = useState<{id: string; startedAt: number; name?: string} | null>(null);
-  const [scope, setScope] = useState(() => loadScope(storage));
+  const [scope, setScope] = useState(() => loadScope(storage, scopeKey));
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const excludedCards = useCardExclusions("philosophy", storage);
-  const savedCards = useSavedCards("philosophy", user);
-  const [includeSavedCards, setIncludeSavedCards] = useState(() => loadIncludeSavedCards("philosophy", storage));
-  const [initialSetup] = useState(() => loadLocalStudyReviewSetup("philosophy", storage));
+  const excludedCards = useCardExclusions(course, storage);
+  const savedCards = useSavedCards(course, user);
+  const [includeSavedCards, setIncludeSavedCards] = useState(() => loadIncludeSavedCards(course, storage));
+  const [initialSetup] = useState(() => loadLocalStudyReviewSetup(course, storage));
   const [direction, setDirection] = useState<StudyDirection>(initialSetup.direction);
   const [reviewMode, setReviewMode] = useState<SelectionMode>(initialSetup.reviewMode);
   const [adaptiveStrength, setAdaptiveStrength] = useState<1 | 2 | 3>(initialSetup.adaptiveStrength);
   const [importing, setImporting] = useState(false);
-  const cloudSettings = useSyncedStudySettings("philosophy", user, {
+  const cloudSettings = useSyncedStudySettings(course, user, {
     version: 1, scope, direction, reviewMode, adaptiveStrength, includeSavedCards,
     excludedCardRefs: [...excludedCards.refs].sort(),
   }, (value) => {
@@ -102,37 +112,30 @@ function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, control
   }, workspaceScope(workspace));
 
   useEffect(() => {
-    try { storage.setItem(SCOPE_KEY, JSON.stringify(scope)); } catch { /* Local storage unavailable. */ }
-    saveIncludeSavedCards("philosophy", includeSavedCards, storage);
-    saveLocalStudyReviewSetup("philosophy", { direction, reviewMode, adaptiveStrength }, storage);
-  }, [scope, includeSavedCards, direction, reviewMode, adaptiveStrength, storage]);
+    try { storage.setItem(scopeKey, JSON.stringify(scope)); } catch { /* Local storage unavailable. */ }
+    saveIncludeSavedCards(course, includeSavedCards, storage);
+    saveLocalStudyReviewSetup(course, { direction, reviewMode, adaptiveStrength }, storage);
+  }, [course, scope, scopeKey, includeSavedCards, direction, reviewMode, adaptiveStrength, storage]);
 
   useEffect(() => {
     const previousTitle = document.title;
-    const previousRobots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
-    const robots = previousRobots ?? document.createElement("meta");
-    const previousContent = robots.content;
-    if (!previousRobots) { robots.name = "robots"; document.head.append(robots); }
-    robots.content = "noindex, nofollow, noarchive";
-    document.title = "Philosophy study room";
+    document.title = `${deckTitle} study room`;
     return () => {
       document.title = previousTitle;
-      if (previousRobots) robots.content = previousContent;
-      else robots.remove();
     };
-  }, []);
+  }, [deckTitle]);
 
   useEffect(() => {
     if (!dirty) return;
     try {
-      localStorage.setItem(PHILOSOPHY_CARDS_KEY, serializePhilosophyCards(cards));
+      localStorage.setItem(cardsKey, serializePhilosophyCards(cards));
       setStorageError(null);
     } catch {
       setStorageError("Could not save card changes in this browser. Export the deck before leaving.");
     }
-  }, [cards, dirty]);
+  }, [cardsKey, cards, dirty]);
 
-  const coreCards = useMemo(() => cards.filter((card) => inPhilosophyCore(card.id)), [cards]);
+  const coreCards = useMemo(() => cards.filter((card) => literature ? Boolean(literatureSelection && (literatureSelection.essentialIds.has(card.id) || !literatureSelection.seedIds.has(card.id))) : inPhilosophyCore(card.id)), [cards, literature, literatureSelection]);
   const activeCards = scope === "core" ? coreCards : cards;
   const topicGroups = useMemo(() => {
     const groups = new Map<string, PhilosophyCard[]>();
@@ -144,14 +147,14 @@ function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, control
     }
     return [...groups.entries()];
   }, [activeCards]);
-  function isSelected(id: string) { return !excludedCards.isExcluded(PHILOSOPHY_DECK_ID, id); }
+  function isSelected(id: string) { return !excludedCards.isExcluded(deckId, id); }
   function selectCards(ids: readonly string[], checked: boolean) {
-    excludedCards.setMany(ids.map(cardId => ({ deckId: PHILOSOPHY_DECK_ID, cardId })), !checked);
+    excludedCards.setMany(ids.map(cardId => ({ deckId, cardId })), !checked);
   }
   const savedEntries = useMemo(() => cards.flatMap(card => {
-    const key = savedCardRef(PHILOSOPHY_DECK_ID, card.id);
+    const key = savedCardRef(deckId, card.id);
     return savedCards.refs.has(key) ? [{ key, card }] : [];
-  }), [cards, savedCards.refs]);
+  }), [cards, deckId, savedCards.refs]);
   function changeSavedCards(checked: boolean) {
     setIncludeSavedCards(checked);
     if (checked) selectCards(savedEntries.map(({ card }) => card.id), true);
@@ -182,11 +185,11 @@ function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, control
     return [...groups.entries()];
   }, [visibleList]);
   const deck = useMemo<DeckDefinition>(() => ({
-    id: PHILOSOPHY_DECK_ID, slug: "philosophy-study", title: "Philosophy",
-    eyebrow: "Private study room", description: "Personal philosophy flashcards", language: "other",
-    cards: cards.map((card) => ({ ...card, deckId: PHILOSOPHY_DECK_ID })),
+    id: deckId, slug: literature ? "litr485-study" : "philosophy-study", title: deckTitle,
+    eyebrow: "Private study room", description: COURSE_LABELS[course], language: "other",
+    cards: cards.map((card) => ({ ...card, deckId })),
     supportsReverse: true,
-  }), [cards]);
+  }), [cards, course, deckId, deckTitle, literature]);
   const selectedCards = useMemo(() => {
     const scopeIds = new Set(activeCards.map(card => card.id));
     return deck.cards.filter(card => {
@@ -195,8 +198,8 @@ function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, control
     });
   }, [activeCards, deck, excludedCards.refs, includeSavedCards, savedCards.refs]);
   const sources = useMemo<StudySourceDefinition[]>(() => selectedCards.length ? [{
-    id: PHILOSOPHY_DECK_ID, label: "Philosophy", deck, cards: selectedCards, studyKey: direction, direction,
-  }] : [], [deck, direction, selectedCards]);
+    id: deckId, label: deckTitle, deck, cards: selectedCards, studyKey: direction, direction,
+  }] : [], [deck, deckId, deckTitle, direction, selectedCards]);
   const resetKey = JSON.stringify([scope, direction, selectedCards.map(card => card.id)]);
   const studyReady = cloudSettings.ready && savedCards.ready;
 
@@ -269,7 +272,7 @@ function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, control
     const url = URL.createObjectURL(new Blob([serializePhilosophyCards(cards)], { type: "application/json" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = "philosophy-cards.json";
+    link.download = `${course}-cards.json`;
     document.body.append(link);
     link.click();
     link.remove();
@@ -285,11 +288,22 @@ function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, control
     </header>
 
     <section className="philosophy-intro">
-      <div><p className="eyebrow">Personal study collection</p><h1>Philosophy flashcards</h1><p>Choose Essential or All, then study by author or from Saved Cards. Workspaces and Stats use the same study tools as the language decks.</p></div>
+      <div><p className="eyebrow">Personal study collection</p><h1>{deckTitle} flashcards</h1><p>Choose Essential or All, then study by author or from Saved Cards. Workspaces and Stats use the same study tools as the language decks.</p></div>
       <span className="philosophy-card-count">{activeCards.length} {activeCards.length === 1 ? "card" : "cards"}</span>
     </section>
 
-    <div className="philosophy-tabs" role="tablist" aria-label="Philosophy deck sections">
+    <label className="philosophy-course"><strong>Course cards</strong>
+      <select value={course} onChange={(event) => {
+        if (document.querySelector(".flashcard-scene.is-backtracking")) {
+          setNotice("Save the corrected grade before switching courses.");
+          return;
+        }
+        onCourseChange(event.target.value as PrivateCourse);
+      }}>
+        {Object.entries(COURSE_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+      </select>
+    </label>
+    <div className="philosophy-tabs" role="tablist" aria-label={`${deckTitle} deck sections`}>
       <button type="button" role="tab" aria-selected={view === "study"} className={view === "study" ? "is-active" : ""} onClick={() => { setResumeSession(null); setView("study"); }}>Study flashcards</button>
       <button type="button" role="tab" aria-selected={view === "cards"} className={view === "cards" ? "is-active" : ""} onClick={() => setView("cards")}>Manage cards</button>
       <button type="button" role="tab" aria-selected={view === "stats"} className={view === "stats" ? "is-active" : ""} onClick={() => { setStatsSessionId(null); setView("stats"); }}>Stats</button>
@@ -308,7 +322,7 @@ function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, control
     {storageError && <p className="philosophy-error" role="alert">{storageError}</p>}
     {notice && <p className="philosophy-notice" role="status">{notice}</p>}
 
-    {view === "stats" ? <Suspense fallback={<p role="status">Loading philosophy Stats…</p>}>
+    {view === "stats" ? <Suspense fallback={<p role="status">Loading study Stats…</p>}>
       <PhilosophyStats deck={deck} initialSessionId={statsSessionId} onStudy={session => {
         setResumeSession(session?.id === workspace.id ? null : session ?? null);
         setView("study");
@@ -319,7 +333,7 @@ function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, control
         <form onSubmit={saveCard}>
           <label>Question / front<textarea required rows={3} value={draft.front} onChange={(event) => setDraft((current) => ({ ...current, front: event.target.value }))} placeholder="What is the central claim?" /></label>
           <label>Answer / back<textarea required rows={5} value={draft.back} onChange={(event) => setDraft((current) => ({ ...current, back: event.target.value }))} placeholder="State the answer or argument." /></label>
-          <label>Philosopher or topic<input value={draft.category} onChange={(event) => setDraft((current) => ({ ...current, category: event.target.value }))} placeholder="e.g., Aristotle" /></label>
+          <label>{literature ? "Author or topic" : "Philosopher or topic"}<input value={draft.category} onChange={(event) => setDraft((current) => ({ ...current, category: event.target.value }))} placeholder="e.g., Aristotle" /></label>
           <label>Source / work<input value={draft.source} onChange={(event) => setDraft((current) => ({ ...current, source: event.target.value }))} placeholder="e.g., Metaphysics Z" /></label>
           <label>Notes (optional)<textarea rows={3} value={draft.notes} onChange={(event) => setDraft((current) => ({ ...current, notes: event.target.value }))} /></label>
           <div className="philosophy-actions"><button type="submit" className="primary-button"><Plus size={16} /> {editingId ? "Save changes" : "Add card"}</button>{editingId && <button type="button" className="small-outline-button" onClick={() => { setDraft(EMPTY); setEditingId(null); }}>Cancel</button>}</div>
@@ -330,14 +344,14 @@ function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, control
           <button type="button" className="small-outline-button" disabled={!cards.length} onClick={exportCards}><Download size={16} /> Export cards</button>
         </div>
       </section>
-      <section className="panel-surface philosophy-list" aria-label="Saved philosophy cards">
+      <section className="panel-surface philosophy-list" aria-label={`Saved ${deckTitle} cards`}>
         <div className="philosophy-list-heading"><h2>Card collection</h2><span>{visibleList.length} shown</span></div>
-        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search questions, authors, or works" aria-label="Search philosophy cards" />
+        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search questions, authors, or works" aria-label={`Search ${deckTitle} cards`} />
         {authorGroups.length ? <div className="philosophy-collection-groups">
           {authorGroups.map(([author, group], index) => <details key={author} className="philosophy-author-group" open={Boolean(query.trim()) || index === 0}>
             <summary><span className="philosophy-author-name">{author}</span><span className="philosophy-author-count">{group.length} {group.length === 1 ? "card" : "cards"}</span></summary>
             <ul>{group.map((card) => <li key={card.id}>
-              <div><span className="philosophy-topic">{card.source || "Philosophy"}</span><strong>{card.front}</strong><p>{card.back}</p></div>
+              <div><span className="philosophy-topic">{card.source || deckTitle}</span><strong>{card.front}</strong><p>{card.back}</p></div>
               <div className="philosophy-item-actions"><button type="button" className="small-outline-button" onClick={() => editCard(card)}>Edit</button><button type="button" className="small-outline-button" aria-label={"Delete card: " + card.front} onClick={() => deleteCard(card)}><Trash2 size={15} /></button></div>
             </li>)}</ul>
           </details>)}
@@ -369,7 +383,7 @@ function PhilosophyWorkspacePage({ workspace, storage: workspaceStorage, control
           </FilterDisclosure>;
         })}
       </StudyFilterMenu>
-      {selectedCards.length ? <SelectedCardsProvider items={selectedCards.map((card) => ({ key: `${deck.id}:${card.id}`, deckId: deck.id, cardId: card.id, label: `${card.category || "Philosophy"} · ${card.front}` }))}
+      {selectedCards.length ? <SelectedCardsProvider items={selectedCards.map((card) => ({ key: `${deck.id}:${card.id}`, deckId: deck.id, cardId: card.id, label: `${card.category || deckTitle} · ${card.front}` }))}
         onChange={(item, checked) => selectCards([item.cardId], checked)}>
         <MultiSourceStudySession deck={deck} sources={sources} direction={direction} resetKey={resetKey}
           workspace={workspaceScope(workspace) && !resumeSession ? workspace : undefined}

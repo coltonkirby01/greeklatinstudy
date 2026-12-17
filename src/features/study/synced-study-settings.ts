@@ -5,7 +5,7 @@ import type { CardSelectionRef } from "./card-exclusions";
 import { parseSavedCardRef } from "./saved-cards";
 import type { SelectionMode, StudyDirection } from "./types";
 
-export type StudyLanguage = "greek" | "latin" | "philosophy";
+export type StudyLanguage = "greek" | "latin" | "philosophy" | "litr485";
 export type StudyReviewSetup = { direction: StudyDirection; reviewMode: SelectionMode; adaptiveStrength: 1 | 2 | 3 };
 const DEFAULT_REVIEW_SETUP: StudyReviewSetup = { direction: "forward", reviewMode: "adaptive", adaptiveStrength: 2 };
 const modes: readonly SelectionMode[] = ["adaptive", "sequential", "shuffle", "confusables"];

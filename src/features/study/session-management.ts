@@ -1,8 +1,8 @@
-import { PHILOSOPHY_DECK_ID } from "../philosophy/philosophy-cards";
+import { PHILOSOPHY_DECK_ID, LITERATURE_DECK_ID } from "../philosophy/philosophy-cards";
 import { builtinSessionDeckIds, builtinSourceLabel } from "./builtin-study-catalog";
 import type { DeckProgressEnvelope, ReviewRecord } from "./types";
 
-export type StudySessionLanguage = "Greek" | "Latin" | "Philosophy";
+export type StudySessionLanguage = "Greek" | "Latin" | "Philosophy" | "Russian Literature";
 
 export type ManagedSession = {
   id: string;
@@ -30,11 +30,11 @@ type SessionReview = {
 };
 
 export type BuiltinSessionKind = "learner" | "reviewer";
-const STUDY_SESSION_LANGUAGES = ["Greek", "Latin", "Philosophy"] as const;
+const STUDY_SESSION_LANGUAGES = ["Greek", "Latin", "Philosophy", "Russian Literature"] as const;
 const BUILTIN_SESSION_KINDS = ["learner", "reviewer"] as const;
 
 export function builtinSessionId(language: StudySessionLanguage, kind: BuiltinSessionKind) {
-  return `builtin-${language.toLowerCase()}-${kind}`;
+  return `builtin-${language.toLowerCase().replaceAll(" ", "-")}-${kind}`;
 }
 
 export function builtinSessionNameFromId(id: string) {
@@ -59,15 +59,16 @@ export function builtinManagedSessions(language: StudySessionLanguage): ManagedS
 }
 
 export function sessionDeckIdsForLanguage(language: StudySessionLanguage) {
-  return language === "Philosophy" ? [PHILOSOPHY_DECK_ID] : builtinSessionDeckIds(language);
+  return language === "Philosophy" ? [PHILOSOPHY_DECK_ID] : language === "Russian Literature" ? [LITERATURE_DECK_ID] : builtinSessionDeckIds(language);
 }
 
-function deckLanguage(deckId: string): StudySessionLanguage {
+export function deckLanguage(deckId: string): StudySessionLanguage {
+  if (deckId === LITERATURE_DECK_ID) return "Russian Literature";
   if (deckId === PHILOSOPHY_DECK_ID) return "Philosophy";
   return deckId.startsWith("greek-") || deckId.startsWith("alpha-omega-") ? "Greek" : "Latin";
 }
 
-function sourceLabel(deckId: string, studyKey: string) { return deckId === PHILOSOPHY_DECK_ID ? (studyKey === "reverse" ? "Answer → Question" : "Question → Answer") : builtinSourceLabel(deckId, studyKey); }
+function sourceLabel(deckId: string, studyKey: string) { return (deckId === PHILOSOPHY_DECK_ID || deckId === LITERATURE_DECK_ID) ? (studyKey === "reverse" ? "Answer → Question" : "Question → Answer") : builtinSourceLabel(deckId, studyKey); }
 
 export function sessionCustomNameFromReviews(reviews: Array<Pick<ReviewRecord, "sessionName" | "reviewedAt">>) {
   let latest: { name: string; reviewedAt: number } | null = null;
@@ -111,7 +112,7 @@ function summarizeChronologicalSession(id: string, language: StudySessionLanguag
 }
 
 export function collectManagedSessions(envelopes: Record<string, DeckProgressEnvelope | null>) {
-  const reviewsByLanguage: Record<StudySessionLanguage, SessionReview[]> = { Greek: [], Latin: [], Philosophy: [] };
+  const reviewsByLanguage: Record<StudySessionLanguage, SessionReview[]> = { Greek: [], Latin: [], Philosophy: [], "Russian Literature": [] };
   for (const [deckId, envelope] of Object.entries(envelopes)) {
     if (!envelope) continue;
     const language = deckLanguage(deckId);

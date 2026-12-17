@@ -1,6 +1,8 @@
 import type { StudyCard } from "../study/types";
 
 export const PHILOSOPHY_DECK_ID = "personal-philosophy-v1";
+export const LITERATURE_DECK_ID = "personal-russian-literature-v1";
+export const LITERATURE_CARDS_KEY = "greek-latin-study:russian-literature-cards:v1";
 export const PHILOSOPHY_CARDS_KEY = "greek-latin-study:philosophy-cards:v1";
 
 export type PhilosophyCard = Pick<StudyCard, "id" | "front" | "back" | "category" | "source" | "notes">;
